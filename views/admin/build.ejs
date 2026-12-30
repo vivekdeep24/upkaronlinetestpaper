@@ -1,0 +1,22 @@
+<%- include('../partials/top') %><%- include('facets') %>
+<p class="crumb"><a href="/admin/series/<%= series._id %>"><%= series.title %></a></p>
+<h1>Create papers in bulk</h1>
+<p class="lead">Describe one paper. The same pattern is used for every paper in the set, and no question is repeated within the set. The bank has <%= bank %> questions.</p>
+<form method="post" class="form">
+<fieldset class="card"><legend>Papers</legend><div class="grid">
+<div class="full"><% series.phases.forEach((ph, i) => { %><label class="check"><input type="checkbox" name="phases" value="<%= i %>" checked><%= ph %></label><% }) %></div>
+<label>Papers in each phase<input name="perPhase" type="number" min="1" max="50" value="5"></label>
+<label>Paper name<input name="pattern" value="Test {n}"><small>{n} becomes the number, {phase} the phase name.</small></label>
+<label>Duration (minutes)<input name="durationMin" type="number" min="1" max="600" value="120"></label>
+<label>Attempts allowed<input name="attemptsAllowed" type="number" min="1" max="20" value="1"></label></div></fieldset>
+<fieldset class="card"><legend>Sections in every paper</legend><div id="sections"><% for (let i = 0; i < 2; i++) { %><div class="grid sec"<%= i ? ' data-extra' : '' %>>
+<label>Section name<input name="sections[<%= i %>][name]" value="<%= i ? '' : 'CSAT' %>"></label><label>Questions<input name="sections[<%= i %>][count]" type="number" min="0" max="300" value="<%= i ? '' : 80 %>"></label>
+<label>Marks each<input name="sections[<%= i %>][marks]" type="number" min="0" step="any" value="<%= i ? 1 : 2.5 %>"></label><label>Negative marking<input name="sections[<%= i %>][negative]" value="<%= i ? '0' : '1/3' %>"><small>Share of the marks, such as 1/3.</small></label>
+<label>Subject<input name="sections[<%= i %>][subject]" list="subjects" placeholder="Any"></label><label>Topic<input name="sections[<%= i %>][topic]" list="topics" placeholder="Any"></label>
+<label>Difficulty<select name="sections[<%= i %>][difficulty]"><option value="">Any</option><option value="easy">Easy</option><option value="medium">Medium</option><option value="hard">Hard</option></select></label></div><% } %></div>
+<button type="button" class="btn ghost" data-add-section>Add another section</button>
+<label class="check"><input type="checkbox" name="fill" value="1" checked>Fill the papers with random questions from the bank</label></fieldset>
+<fieldset class="card"><legend>Dates (Indian time)</legend><div class="grid"><label>First paper opens<input name="startsAt" type="datetime-local"><small>Leave empty to keep every paper open.</small></label><label>Days between papers<input name="gapDays" type="number" min="0" max="365" value="7"></label><label>Days each paper stays open<input name="openDays" type="number" min="0" max="365" value="5"><small>0 means it never closes.</small></label></div></fieldset>
+<label>Instructions for students<textarea name="instructions" rows="3"></textarea></label>
+<button class="btn big">Create papers</button></form>
+<%- include('../partials/bottom') %>

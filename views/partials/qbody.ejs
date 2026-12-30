@@ -1,0 +1,3 @@
+<% if (q.passage?.en || q.passage?.hi) { %><div class="passage pre math"><%- bi(q.passage) %></div><% } %>
+<div class="q-text pre math"><%- bi(q.text) %></div>
+<% if (q.image) { %><img class="q-img" src="<%= q.image %>" alt="Figure for this question"><% } %>

@@ -1,0 +1,26 @@
+<%- include('partials/top') %>
+<p class="crumb"><a href="/series/<%= series.slug %>"><%= series.title %></a></p>
+<div class="head"><h1><%= paper.title %></h1><a class="btn ghost" href="/papers/<%= paper._id %>/ranking">Ranking</a></div>
+<p class="facts"><span><b><%= count(paper) %></b> questions</span><span><b><%= n2(total(paper)) %></b> marks</span><span><b><%= paper.durationMin %></b> minutes</span></p>
+<div class="scroll"><table><thead><tr><th>Section</th><th class="num">Questions</th><th class="num">Marks each</th><th class="num">Cut for a wrong answer</th></tr></thead><tbody>
+<% for (const s of paper.sections) { if (!s.questions.length) continue; %><tr><td><%= s.name %></td><td class="num"><%= s.questions.length %></td><td class="num"><%= n2(s.marks) %></td><td class="num"><%= n2(s.marks * s.negative) %></td></tr><% } %></tbody></table></div>
+<h2>Before you start</h2>
+<ul class="prose">
+  <li>The timer starts when you press Start and does not stop if you close the page or lose the connection.</li>
+  <li>Your answers are saved as you go. When the time ends, the paper is submitted for you.</li>
+  <li>Questions left blank get no marks and lose none.</li>
+  <li><%= paper.attemptsAllowed === 1 ? 'You can take this paper once.' : `You can take this paper ${paper.attemptsAllowed} times. Only the first attempt counts for the ranking.` %></li>
+  <li><%= paper.showSolutions === 'end' ? `Answers and explanations open after the paper closes on ${date(paper.endsAt)}.` : 'Answers and explanations open as soon as you submit.' %></li>
+</ul>
+<% if (paper.instructions) { %><p class="pre prose"><%= paper.instructions %></p><% } %>
+<% const run = attempts.find((a) => a.status === 'running'), done = attempts.filter((a) => a.status === 'done'); %>
+<div class="row">
+<% if (run) { %><a class="btn big" href="/attempts/<%= run._id %>">Continue paper</a>
+<% } else if (!allowed) { %><a class="btn big" href="/series/<%= series.slug %>#plans">Enrol to open this paper</a>
+<% } else if (window === 'soon') { %><p class="notice">This paper opens <%= date(paper.startsAt) %>.</p>
+<% } else if (window === 'closed') { %><p class="notice">This paper closed <%= date(paper.endsAt) %>.</p>
+<% } else if (done.length >= paper.attemptsAllowed) { %><p class="notice">You have used all your attempts for this paper.</p>
+<% } else { %><form method="post" action="/papers/<%= paper._id %>/start"><button class="btn big">Start paper</button></form><% } %>
+<% for (const a of done) { %><a class="btn ghost" href="/attempts/<%= a._id %>/result">Result<%= done.length > 1 ? ` of attempt ${a.no}` : '' %></a><% } %>
+</div>
+<%- include('partials/bottom') %>

@@ -1,0 +1,27 @@
+<%- include('../partials/top') %>
+<p class="crumb"><a href="/admin/series">Sets of papers</a></p>
+<div class="head"><h1><%= series.title %> <span class="pill<%= series.published ? ' ok' : '' %>"><%= series.published ? 'Published' : 'Hidden' %></span></h1><div class="row"><a class="btn" href="/admin/series/<%= series._id %>/build">Create papers in bulk</a><% if (series.published) { %><a class="btn ghost" href="/series/<%= series.slug %>">View on site</a><% } %></div></div>
+<% series.phases.forEach((ph, i) => { const list = papers.filter((p) => p.phase === i); %>
+<section class="phase"><h2><%= ph %></h2>
+<% if (list.length) { %><div class="scroll"><table><thead><tr><th>Paper</th><th class="num">Questions</th><th class="num">Minutes</th><th>Opens</th><th>Closes</th><th>Status</th><th class="num">Taken</th></tr></thead><tbody><% for (const p of list) { %><tr><td><a href="/admin/papers/<%= p._id %>"><%= p.title %></a><% if (p.free) { %> <span class="pill ok">Free</span><% } %></td><td class="num"><%= count(p) %></td><td class="num"><%= p.durationMin %></td><td><%= date(p.startsAt) || 'Any time' %></td><td><%= date(p.endsAt) || 'Never' %></td><td><span class="pill<%= p.published ? ' ok' : '' %>"><%= p.published ? 'Published' : 'Draft' %></span></td><td class="num"><a href="/admin/papers/<%= p._id %>/results"><%= p.attempts %></a></td></tr><% } %></tbody></table></div><% } else { %><p class="empty">No papers in this phase yet.</p><% } %>
+<form method="post" action="/admin/series/<%= series._id %>/papers" class="form inline"><input type="hidden" name="phase" value="<%= i %>"><label>New paper in <%= ph %><input name="title" placeholder="Test name" required maxlength="150"></label><button class="btn ghost">Add paper</button></form></section>
+<% }) %>
+<% if (papers.some((p) => !p.published)) { %><form method="post" action="/admin/series/<%= series._id %>/publish-papers"><button class="btn">Publish all draft papers</button></form><% } %>
+<h2>Plans and prices</h2>
+<% for (const p of [...plans, null]) { %><details class="card"<%= !plans.length ? ' open' : '' %>><summary><%= p ? `${p.name}: ${p.price > 0 ? rupees(p.price) : 'Free'}${p.active ? '' : ' (not on sale)'}` : 'Add a plan' %></summary>
+<form method="post" action="/admin/series/<%= series._id %>/plans" class="form grid"><% if (p) { %><input type="hidden" name="plan" value="<%= p._id %>"><% } %>
+<label>Plan name<input name="name" required maxlength="100" value="<%= p?.name || '' %>"></label>
+<label>Price (₹)<input name="price" type="number" min="0" step="1" required value="<%= p?.price ?? '' %>"></label>
+<label>Price before discount (₹)<input name="mrp" type="number" min="0" step="1" value="<%= p?.mrp ?? '' %>"></label>
+<label>Valid for (days)<input name="validityDays" type="number" min="1" max="3650" value="<%= p?.validityDays ?? 365 %>"></label>
+<fieldset class="full"><legend>Phases in this plan</legend><% series.phases.forEach((ph, i) => { %><label class="check"><input type="checkbox" name="phases" value="<%= i %>"<%= !p || p.phases.includes(i) ? ' checked' : '' %>><%= ph %></label><% }) %></fieldset>
+<label class="full">Features, one per line<textarea name="features" rows="4"><%= (p?.features || []).join('\n') %></textarea></label>
+<label class="check"><input type="checkbox" name="active" value="1"<%= !p || p.active ? ' checked' : '' %>>On sale</label><label class="check"><input type="checkbox" name="best" value="1"<%= p?.best ? ' checked' : '' %>>Show as best value</label>
+<button class="btn">Save plan</button></form></details><% } %>
+<h2>Set details</h2>
+<form method="post" class="form card"><label>Name<input name="title" required maxlength="150" value="<%= series.title %>"></label><label>Exam<input name="exam" maxlength="80" value="<%= series.exam %>"></label>
+<label>Description<textarea name="description" rows="3"><%= series.description %></textarea></label>
+<label>Phases, one per line<textarea name="phases" rows="4"><%= series.phases.join('\n') %></textarea></label>
+<label class="check"><input type="checkbox" name="published" value="1"<%= series.published ? ' checked' : '' %>>Published: students can see this set</label><button class="btn">Save set</button></form>
+<form method="post" action="/admin/series/<%= series._id %>/delete" data-confirm="Delete this set and its plans? This cannot be undone."><button class="link danger">Delete this set</button></form>
+<%- include('../partials/bottom') %>

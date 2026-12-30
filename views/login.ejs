@@ -1,0 +1,10 @@
+<%- include('partials/top') %>
+<div class="narrow"><h1>Log in</h1>
+<% if (error) { %><p class="alert" role="alert"><%= error %></p><% } %>
+<form method="post" action="/login" class="form"><input type="hidden" name="next" value="<%= next %>">
+<label>Email<input name="email" type="email" autocomplete="username" required value="<%= email %>"></label>
+<label>Password<input name="password" type="password" autocomplete="current-password" required></label>
+<button class="btn">Log in</button></form>
+<p>New here? <a href="/register<%= next ? `?next=${encodeURIComponent(next)}` : '' %>">Create an account</a></p>
+<p class="muted">Forgot your password? Contact support<%= site.phone ? ` on ${site.phone}` : '' %> and we will set a new one.</p></div>
+<%- include('partials/bottom') %>

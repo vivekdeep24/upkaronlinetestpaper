@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title><%= paper.title %></title><link rel="icon" href="/static/icon.svg" type="image/svg+xml">
+<% for (const w of [400, 600, 700]) { %><link rel="stylesheet" href="/vendor/latin/latin-<%= w %>.css"><link rel="stylesheet" href="/vendor/deva/devanagari-<%= w %>.css"><% } %>
+<link rel="stylesheet" href="/vendor/katex/katex.min.css"><link rel="stylesheet" href="/static/app.css">
+<script src="/vendor/katex/katex.min.js" defer></script><script src="/vendor/katex/contrib/auto-render.min.js" defer></script>
+<script src="/static/app.js" defer></script><script src="/static/exam.js" defer></script></head>
+<body class="lang-hi exam">
+<script type="application/json" id="data"><%- jsonScript(data) %></script>
+<header class="exam-bar"><strong><%= paper.title %></strong>
+  <span id="save" class="save" role="status"></span>
+  <%- include('partials/lang') %>
+  <span class="timer" id="timer" role="timer" aria-label="Time left">--:--</span>
+  <button class="btn small" id="submit">Submit paper</button></header>
+<div class="exam-body">
+  <main id="main" class="exam-main">
+    <div class="tabs" id="tabs" role="group" aria-label="Sections"></div>
+    <div class="q-scroll" id="qscroll" tabindex="-1"><div class="q-head"><h1 id="qno"></h1><span id="qmarks" class="muted"></span></div>
+    <div id="question"></div></div>
+    <div class="exam-nav"><button class="btn ghost" id="prev">Previous</button><button class="btn ghost" id="clear">Clear answer</button><button class="btn ghost mark" id="mark" aria-pressed="false">Mark for review</button>
+      <button class="btn ghost sheet-btn" id="sheet">Answer sheet</button><button class="btn" id="next">Save and next</button></div>
+  </main>
+  <aside class="omr" id="omr" aria-label="Answer sheet"><div class="omr-head">Answer sheet<button class="link sheet-btn" id="sheet-close">Close</button></div><div id="omr-rows" class="omr-rows"></div>
+  <p class="omr-key"><span><i class="on">A</i> Answered</span><span class="marked"><b>7</b> Marked for review</span><span class="seen"><b>7</b> Seen, not answered</span></p></aside>
+</div>
+<dialog id="confirm"><h2>Submit this paper?</h2><p id="summary"></p><p>You cannot change your answers after this.</p><p id="submit-error" class="alert" role="alert" hidden></p>
+<div class="row"><button class="btn" id="yes">Submit paper</button><button class="btn ghost" id="no">Keep working</button></div></dialog>
+<noscript><p class="alert">Turn on JavaScript in your browser to take this paper.</p></noscript>
+</body></html>

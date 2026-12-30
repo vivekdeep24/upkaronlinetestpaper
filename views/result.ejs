@@ -1,0 +1,30 @@
+<%- include('partials/top') %>
+<p class="crumb"><a href="/series/<%= series.slug %>"><%= series.title %></a></p>
+<div class="head"><h1><%= paper.title %></h1><div class="row"><% if (open) { %><a class="btn" href="/attempts/<%= a._id %>/solutions">See answers</a><% } %><a class="btn ghost" href="/papers/<%= paper._id %>/ranking">Ranking</a></div></div>
+<% if (a.auto) { %><p class="notice">Your time ran out, so the paper was submitted with the answers you had saved.</p><% } %>
+<% if (!open) { %><p class="notice">Answers and explanations open after the paper closes on <%= date(paper.endsAt) %>.</p><% } %>
+<section class="scorecard">
+  <div class="score"><span>Score</span><b><%= n2(a.score) %></b><span>of <%= n2(a.maxScore) %></span></div>
+  <dl>
+    <% if (rank) { %><div><dt>Rank</dt><dd><%= rank.rank %> <small>of <%= rank.total %></small></dd></div><div><dt>Percentile</dt><dd><%= n2(rank.percentile) %></dd></div><% } %>
+    <div><dt>Accuracy</dt><dd><%= a.correct + a.wrong ? `${Math.round((a.correct / (a.correct + a.wrong)) * 100)}%` : '–' %></dd></div>
+    <div><dt>Time taken</dt><dd><%= dur(a.timeTaken) %></dd></div>
+    <div><dt>Correct</dt><dd><%= a.correct %></dd></div><div><dt>Wrong</dt><dd><%= a.wrong %></dd></div><div><dt>Blank</dt><dd><%= a.blank %></dd></div>
+    <div><dt>Lost to negative marking</dt><dd><%= n2(lost) %></dd></div>
+  </dl>
+</section>
+<% if (!rank) { %><p class="muted">This was attempt <%= a.no %>. Only your first attempt counts for the ranking.</p><% } %>
+<% if (weak.length) { %><h2>Work on these first</h2><ul class="prose"><% for (const w of weak) { %><li><b><%= w.name %></b>: <%= w.correct %> of <%= w.total %> correct<%= w.blank ? `, ${w.blank} left blank` : '' %></li><% } %></ul><% } %>
+<h2>By section</h2><%- include('partials/split', { rows: sections, label: 'Section' }) %>
+<h2>By topic</h2><%- include('partials/split', { rows: topics, label: 'Topic' }) %>
+<h2>By difficulty</h2><%- include('partials/split', { rows: levels, label: 'Difficulty' }) %>
+<% if (stats.n > 1) { %><h2>Compared with others</h2>
+<div class="scroll"><table><thead><tr><th></th><th class="num">You</th><th class="num">Average</th><th class="num">Best</th></tr></thead><tbody>
+<tr><td>Score</td><td class="num"><%= n2(a.score) %></td><td class="num"><%= n2(stats.avg) %></td><td class="num"><%= n2(stats.top) %></td></tr>
+<tr><td>Correct answers</td><td class="num"><%= a.correct %></td><td class="num"><%= n2(stats.avgCorrect) %></td><td class="num">–</td></tr>
+<tr><td>Time taken</td><td class="num"><%= dur(a.timeTaken) %></td><td class="num"><%= dur(stats.avgTime) %></td><td class="num">–</td></tr></tbody></table></div><% } %>
+<% if (bins) { const top = Math.max(...bins.map((b) => b.n)); %>
+<h3>How everyone scored</h3><p class="muted">Students in each score range.<%= bins.some((b) => b.mine) ? ' Your range is the dark bar.' : '' %></p>
+<div class="hist" role="img" aria-label="Students per score range: <%= bins.map((b) => `${b.from} to ${b.to}: ${b.n}`).join('; ') %>"><% for (const b of bins) { %><div class="bin<%= b.mine ? ' mine' : '' %>" tabindex="0" data-tip="<%= b.from %> to <%= b.to %> marks: <%= b.n %> <%= b.n === 1 ? 'student' : 'students' %>"><span><% if (b.mine) { %>You<% } %></span><i style="height:<%= top ? Math.round((b.n / top) * 100) : 0 %>%"></i><small><%= b.from %></small></div><% } %></div><% } %>
+<% if (canRetry) { %><p><a class="btn ghost" href="/papers/<%= paper._id %>">Try this paper again</a></p><% } %>
+<%- include('partials/bottom') %>

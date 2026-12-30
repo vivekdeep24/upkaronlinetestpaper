@@ -1,0 +1,7 @@
+<%- include('../partials/top') %>
+<h1>Sets of papers</h1>
+<p class="muted">A set is one test series, such as a CSAT series with three phases of five papers.</p>
+<% if (list.length) { %><div class="papers"><% for (const s of list) { %><article class="paper-row"><div><h3><a href="/admin/series/<%= s._id %>"><%= s.title %></a> <span class="pill<%= s.published ? ' ok' : '' %>"><%= s.published ? 'Published' : 'Hidden' %></span></h3><p class="muted"><%= s.papers.n %> papers, <%= s.papers.live %> published, <%= s.phases.length %> phases</p></div><a class="btn ghost" href="/admin/series/<%= s._id %>">Open</a></article><% } %></div><% } %>
+<h2>Create a set</h2>
+<form method="post" class="form inline"><label>Name<input name="title" required maxlength="150" placeholder="CSAT Test Series 2027"></label><label>Exam<input name="exam" maxlength="80" placeholder="UPSC Prelims"></label><button class="btn">Create set</button></form>
+<%- include('../partials/bottom') %>

@@ -1,0 +1,9 @@
+<%- include('partials/top') %>
+<div class="narrow"><h1>Account</h1>
+<dl class="kv"><dt>Name</dt><dd><%= user.name %></dd><dt>Email</dt><dd><%= user.email %></dd><% if (user.phone) { %><dt>Mobile</dt><dd><%= user.phone %></dd><% } %></dl>
+<h2>Change password</h2>
+<form method="post" action="/account/password" class="form">
+<label>Current password<input name="current" type="password" autocomplete="current-password" required></label>
+<label>New password<input name="password" type="password" autocomplete="new-password" minlength="8" required></label>
+<button class="btn">Change password</button></form></div>
+<%- include('partials/bottom') %>

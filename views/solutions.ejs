@@ -1,0 +1,14 @@
+<%- include('partials/top') %>
+<p class="crumb"><a href="/attempts/<%= a._id %>/result">Back to result</a></p>
+<div class="head"><h1>Answers: <%= paper.title %></h1><div class="row"><%- include('partials/lang') %><button class="btn ghost" data-print>Print or save PDF</button></div></div>
+<div class="filters" role="group" aria-label="Show"><% for (const [k, l, n] of [['all', 'All', items.length], ['1', 'Correct', a.correct], ['-1', 'Wrong', a.wrong], ['0', 'Blank', a.blank]]) { %><button type="button" data-filter="<%= k %>" aria-pressed="<%= k === 'all' %>"><%= l %> <%= n %></button><% } %></div>
+<% for (const it of items) { const q = it.q, picked = Array.isArray(it.v) ? it.v : []; %>
+<article class="sol" data-r="<%= it.r %>">
+  <header><h2>Question <%= it.n %></h2><span class="pill <%= it.r === 1 ? 'ok' : it.r === -1 ? 'bad' : '' %>"><%= it.r === 1 ? '✓ Correct' : it.r === -1 ? '✕ Wrong' : 'Blank' %></span><span class="muted"><%= it.marks > 0 ? '+' : '' %><%= n2(it.marks) %> marks</span></header>
+  <%- include('partials/qbody', { q }) %>
+  <% if (q.type === 'numeric') { %><p class="ans"><span class="yes">✓ Correct answer: <b><%= q.value %></b><%= q.tolerance ? ` (within ${q.tolerance})` : '' %></span><br>Your answer: <b><%= it.v || 'blank' %></b></p>
+  <% } else { %><ol class="opts"><% q.options.forEach((o, i) => { const yes = q.answer.includes(i), me = picked.includes(i); %><li class="<%= yes ? 'yes' : me ? 'no' : '' %>"><i><%= letter(i) %></i><span class="math pre"><%- bi(o) %></span><small><%= [yes ? '✓ Correct answer' : '', me ? (yes ? 'your answer' : '✕ Your answer') : ''].filter(Boolean).join(', ') %></small></li><% }) %></ol><% } %>
+  <% if (q.explanation?.en || q.explanation?.hi || q.explanationImage) { %><div class="exp"><h3>Explanation</h3><div class="pre math"><%- bi(q.explanation) %></div><% if (q.explanationImage) { %><img class="q-img" src="<%= q.explanationImage %>" alt="Figure for the explanation"><% } %></div><% } %>
+  <p class="muted">You spent <%= dur(it.t) %>.<% if (it.rightPct != null && stats.n > 1) { %> The average was <%= dur(it.avgTime) %>, and <%= it.rightPct %>% got it right.<% } %></p>
+</article><% } %>
+<%- include('partials/bottom') %>

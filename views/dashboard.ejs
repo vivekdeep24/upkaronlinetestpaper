@@ -1,0 +1,13 @@
+<%- include('partials/top') %>
+<h1>My tests</h1>
+<h2>My plans</h2>
+<% if (!enrolments.length) { %><p class="empty">You have no plan yet. <a href="/#series">See the test series</a>.</p><% } else { %>
+<div class="papers"><% for (const e of enrolments) { const over = e.expiresAt && e.expiresAt < new Date(); %><article class="paper-row"><div><h3><%= e.planName %></h3><p class="muted"><%= e.series.title %></p></div>
+<div class="row"><% if (e.status === 'active' && !over) { %><span class="muted">Valid until <%= day(e.expiresAt) %></span><a class="btn" href="/series/<%= e.series.slug %>">Open papers</a><% } else { %><span class="pill<%= e.status === 'pending' ? ' warn' : ' bad' %>"><%= over ? 'Expired' : e.status === 'pending' ? 'Checking payment' : 'Not approved' %></span><% } %></div></article><% } %></div><% } %>
+<h2>My attempts</h2>
+<% if (!attempts.length) { %><p class="empty">Papers you take will appear here with their scores.</p><% } else { %>
+<div class="scroll"><table><thead><tr><th>Paper</th><th>Date</th><th class="num">Score</th><th class="num">Correct</th><th class="num">Wrong</th><th></th></tr></thead><tbody>
+<% for (const a of attempts) { %><tr><td><%= a.paper.title %><%= a.no > 1 ? ` (attempt ${a.no})` : '' %></td><td><%= date(a.startedAt) %></td>
+<% if (a.status === 'done') { %><td class="num"><%= n2(a.score) %> of <%= n2(a.maxScore) %></td><td class="num"><%= a.correct %></td><td class="num"><%= a.wrong %></td><td><a href="/attempts/<%= a._id %>/result">See result</a></td>
+<% } else { %><td class="num" colspan="3">In progress</td><td><a href="/attempts/<%= a._id %>">Continue</a></td><% } %></tr><% } %></tbody></table></div><% } %>
+<%- include('partials/bottom') %>

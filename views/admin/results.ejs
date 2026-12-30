@@ -1,0 +1,11 @@
+<%- include('../partials/top') %>
+<p class="crumb"><a href="/admin/papers/<%= paper._id %>"><%= paper.title %></a></p>
+<div class="head"><h1>Results</h1><a class="btn ghost" href="/admin/papers/<%= paper._id %>/results.xlsx">Download Excel</a></div>
+<% if (!n) { %><p class="empty">Nobody has taken this paper yet.</p><% } else { %>
+<p class="facts"><span><b><%= stats.n %></b> ranked</span><span><b><%= n2(stats.avg) %></b> average</span><span><b><%= n2(stats.top) %></b> best</span><span><b><%= dur(stats.avgTime) %></b> average time</span></p>
+<div class="scroll"><table><thead><tr><th>Student</th><th>Contact</th><th class="num">Attempt</th><th class="num">Score</th><th class="num">Correct</th><th class="num">Wrong</th><th class="num">Blank</th><th>Submitted</th><th></th></tr></thead><tbody><% for (const a of rows) { %><tr><td><%= a.user?.name || 'Former student' %></td><td><%= a.user?.email %><br><%= a.user?.phone %></td><td class="num"><%= a.no %></td>
+<% if (a.status === 'done') { %><td class="num"><%= n2(a.score) %> of <%= n2(a.maxScore) %></td><td class="num"><%= a.correct %></td><td class="num"><%= a.wrong %></td><td class="num"><%= a.blank %></td><td><%= date(a.submittedAt) %><%= a.auto ? ' (time ran out)' : '' %></td><td class="row"><a href="/attempts/<%= a._id %>/solutions">Answers</a>
+<% } else { %><td colspan="5">In progress</td><td class="row"><% } %><form method="post" action="/admin/attempts/<%= a._id %>/delete" data-confirm="Delete this attempt? The student's answers and score are lost, and they can take the paper again."><button class="link danger">Delete</button></form></td></tr><% } %></tbody></table></div>
+<%- include('../partials/pager') %>
+<% if (hard.length) { %><h2>Hardest questions</h2><p class="muted">If almost everyone missed one, check its answer key.</p><div class="scroll"><table><thead><tr><th class="num">No.</th><th>Question</th><th class="num">Got it right</th><th class="num">Average time</th><th></th></tr></thead><tbody><% for (const h of hard) { %><tr><td class="num"><%= h.n %></td><td><div class="clip"><%- bi(h.q.text) %></div></td><td class="num"><%= h.pct %>%</td><td class="num"><%= dur(h.time) %></td><td><a href="/admin/questions/<%= h.q._id %>?paper=<%= paper._id %>">Edit</a></td></tr><% } %></tbody></table></div><% } } %>
+<%- include('../partials/bottom') %>

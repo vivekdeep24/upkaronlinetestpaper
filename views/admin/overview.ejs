@@ -1,0 +1,7 @@
+<%- include('../partials/top') %>
+<div class="head"><h1>Overview</h1><div class="row"><a class="btn" href="/admin/questions/new">Add question</a><a class="btn ghost" href="/admin/series">Sets of papers</a></div></div>
+<% if (pending) { %><p class="notice"><a href="/admin/enrolments"><%= pending %> enrolment <%= pending === 1 ? 'request is' : 'requests are' %> waiting for approval</a></p><% } %>
+<p class="facts"><span><b><%= students %></b> students</span><span><b><%= questions %></b> questions</span><span><b><%= papers %></b> published papers</span><span><b><%= done %></b> papers taken</span></p>
+<h2>Latest results</h2>
+<% if (!recent.length) { %><p class="empty">Results appear here once students submit papers.</p><% } else { %><div class="scroll"><table><thead><tr><th>Student</th><th>Paper</th><th class="num">Score</th><th>Submitted</th><th></th></tr></thead><tbody><% for (const a of recent) { %><tr><td><%= a.user.name %></td><td><a href="/admin/papers/<%= a.paper._id %>/results"><%= a.paper.title %></a></td><td class="num"><%= n2(a.score) %> of <%= n2(a.maxScore) %></td><td><%= date(a.submittedAt) %></td><td><a href="/attempts/<%= a._id %>/result">View</a></td></tr><% } %></tbody></table></div><% } %>
+<%- include('../partials/bottom') %>

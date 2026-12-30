@@ -1,0 +1,7 @@
+<%- include('../partials/top') %>
+<p class="crumb"><a href="/admin/papers/<%= paper._id %>">Back to paper</a></p>
+<div class="head"><h1><%= paper.title %></h1><div class="row"><%- include('../partials/lang') %><button class="btn ghost" data-print>Print or save PDF</button></div></div>
+<% let n = 0; for (const s of paper.sections) { %><h2><%= s.name %></h2><% for (const id of s.questions) { const q = questions.get(String(id)); n++; if (!q) continue; %><article class="sol"><header><h3>Question <%= n %></h3></header><%- include('../partials/qbody', { q }) %>
+<% if (q.type === 'numeric') { %><p class="yes">✓ <%= q.value %></p><% } else { %><ol class="opts"><% q.options.forEach((o, i) => { %><li class="<%= q.answer.includes(i) ? 'yes' : '' %>"><i><%= letter(i) %></i><span class="math pre"><%- bi(o) %></span><small><%= q.answer.includes(i) ? '✓ Correct answer' : '' %></small></li><% }) %></ol><% } %>
+<div class="exp pre math"><%- bi(q.explanation) %></div></article><% } } %>
+<%- include('../partials/bottom') %>

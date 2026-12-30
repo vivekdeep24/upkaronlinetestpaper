@@ -1,0 +1,10 @@
+<%- include('../partials/top') %>
+<h1>Settings</h1>
+<form method="post" enctype="multipart/form-data" class="form narrow">
+<label>Site name<input name="siteName" required value="<%= site.siteName %>"></label>
+<label>Logo<input type="file" name="logo" accept="image/png,image/jpeg,image/webp"></label><% if (site.logo) { %><img src="<%= site.logo %>" alt="Current logo" height="48"><label class="check"><input type="checkbox" name="dropLogo" value="1">Remove the logo</label><% } %>
+<label>Home page heading<textarea name="heroTitle" rows="2"><%= site.heroTitle %></textarea></label><label>Home page text<textarea name="heroText" rows="3"><%= site.heroText %></textarea></label>
+<label>Support phone<input name="phone" value="<%= site.phone %>"></label><label>Support email<input name="email" type="email" value="<%= site.email %>"></label>
+<label>Payment instructions<textarea name="payNote" rows="4"><%= site.payNote %></textarea><small>Shown when a student enrols in a paid plan. Put your UPI ID or bank details here.</small></label>
+<button class="btn">Save settings</button></form>
+<%- include('../partials/bottom') %>

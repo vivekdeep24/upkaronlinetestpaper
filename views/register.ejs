@@ -1,0 +1,11 @@
+<%- include('partials/top') %>
+<div class="narrow"><h1>Create account</h1>
+<% if (error) { %><p class="alert" role="alert"><%= error %></p><% } %>
+<form method="post" action="/register" class="form"><input type="hidden" name="next" value="<%= next %>">
+<label>Full name<input name="name" autocomplete="name" required maxlength="80" value="<%= v.name || '' %>"><small>Other students see this name in the ranking.</small></label>
+<label>Email<input name="email" type="email" autocomplete="username" required value="<%= v.email || '' %>"></label>
+<label>Mobile number<input name="phone" inputmode="numeric" autocomplete="tel-national" pattern="[6-9][0-9]{9}" title="10-digit mobile number" required value="<%= v.phone || '' %>"></label>
+<label>Password<input name="password" type="password" autocomplete="new-password" minlength="8" required><small>At least 8 characters.</small></label>
+<button class="btn">Create account</button></form>
+<p>Already registered? <a href="/login<%= next ? `?next=${encodeURIComponent(next)}` : '' %>">Log in</a></p></div>
+<%- include('partials/bottom') %>

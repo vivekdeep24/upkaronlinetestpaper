@@ -1,0 +1,10 @@
+<%- include('partials/top') %>
+<div class="narrow"><h1>Enrol in <%= plan.name %></h1>
+<p><%= plan.series.title %>: <%= plan.phases.map((i) => plan.series.phases[i]).filter(Boolean).join(', ') %></p>
+<p class="price"><b><%= plan.price > 0 ? rupees(plan.price) : 'Free' %></b></p>
+<form method="post" class="form">
+<% if (plan.price > 0) { %><p class="pre"><%= site.payNote %></p>
+<label>Transaction reference<input name="reference" required minlength="4" maxlength="100" autocomplete="off"></label>
+<button class="btn">Send request</button><% } else { %><button class="btn">Enrol for free</button><% } %>
+</form></div>
+<%- include('partials/bottom') %>

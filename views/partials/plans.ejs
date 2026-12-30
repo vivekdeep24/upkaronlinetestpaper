@@ -1,0 +1,9 @@
+<% if (plans.length) { %><div class="plans"><% for (const p of plans) { %>
+<section class="plan<%= p.best ? ' best' : '' %>">
+  <% if (p.best) { %><span class="tag">Best value</span><% } %>
+  <h4><%= p.name %></h4>
+  <p class="muted"><%= p.phases.map((i) => series.phases[i]).filter(Boolean).join(', ') %></p>
+  <p class="price"><% if (p.price > 0) { %><b><%= rupees(p.price) %></b><% if (p.mrp > p.price) { %> <s><%= rupees(p.mrp) %></s> <span>Save <%= Math.round((1 - p.price / p.mrp) * 100) %>%</span><% } %><% } else { %><b>Free</b><% } %></p>
+  <ul><% for (const f of p.features) { %><li><%= f %></li><% } %><li>Valid for <%= p.validityDays %> days</li></ul>
+  <a class="btn<%= p.best ? '' : ' ghost' %>" href="/plans/<%= p._id %>/enrol">Enrol</a>
+</section><% } %></div><% } %>

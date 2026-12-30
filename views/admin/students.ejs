@@ -1,0 +1,7 @@
+<%- include('../partials/top') %>
+<h1>Students</h1>
+<form class="form inline" method="get"><label>Name, email or mobile<input name="q" type="search" value="<%= q %>"></label><button class="btn ghost">Search</button></form>
+<p class="muted"><%= n %> accounts</p>
+<div class="scroll"><table><thead><tr><th>Name</th><th>Email</th><th>Mobile</th><th>Joined</th><th class="num">Papers taken</th><th></th></tr></thead><tbody><% for (const u of list) { %><tr><td><%= u.name %><% if (u.role === 'admin') { %> <span class="pill">Admin</span><% } if (u.blocked) { %> <span class="pill bad">Blocked</span><% } %></td><td><%= u.email %></td><td><%= u.phone %></td><td><%= day(u.createdAt) %></td><td class="num"><%= u.done %></td><td class="row"><% if (u.role !== 'admin') { %><details class="pop"><summary>Set password</summary><form method="post" action="/admin/students/<%= u._id %>" class="form inline"><label>New password<input name="password" minlength="8" required autocomplete="off"></label><button class="btn small" name="action" value="password">Save</button></form></details><form method="post" action="/admin/students/<%= u._id %>"<% if (!u.blocked) { %> data-confirm="Block <%= u.name %>? They are logged out and cannot log in."<% } %>><button class="link<%= u.blocked ? '' : ' danger' %>" name="action" value="block"><%= u.blocked ? 'Unblock' : 'Block' %></button></form><% } %></td></tr><% } %></tbody></table></div>
+<%- include('../partials/pager') %>
+<%- include('../partials/bottom') %>

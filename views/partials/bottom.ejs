@@ -1,0 +1,7 @@
+</main>
+<footer class="foot"><div class="wrap">
+  <span><%= site.siteName %></span>
+  <% if (site.phone) { %><a href="tel:<%= site.phone.replace(/[^\d+]/g, '') %>"><%= site.phone %></a><% } %>
+  <% if (site.email) { %><a href="mailto:<%= site.email %>"><%= site.email %></a><% } %>
+</div></footer>
+</body></html>
