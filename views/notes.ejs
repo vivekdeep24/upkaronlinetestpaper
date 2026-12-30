@@ -1,0 +1,6 @@
+<%- include('partials/top') %>
+<h1>Study notes</h1>
+<form class="find line" action="/notes" role="search"><% if (exam) { %><input type="hidden" name="exam" value="<%= exam.slug %>"><% } %><input name="q" type="search" value="<%= q %>" placeholder="Search notes" aria-label="Search notes"><button class="btn">Search</button></form>
+<% if (exam) { %><p>Showing notes for <b><%= exam.name %></b>. <a href="/notes">Show all</a></p><% } %>
+<% if (!list.length) { %><p class="empty">No notes match yet.</p><% } %><div class="prows"><% for (const n of list) { %><a class="nrow" href="/notes/<%= n._id %>"><%- icon(n.file ? 'file-text' : 'book-open') %><span><b><%= n.title %></b><span class="muted"><%= [n.subject, n.exam?.name, n.file ? 'PDF' : ''].filter(Boolean).join(', ') %></span></span><span class="pill<%= n.free ? ' ok' : '' %>"><%= n.free ? 'Free' : 'Pass' %></span></a><% } %></div>
+<%- include('partials/pager') %><%- include('partials/bottom') %>

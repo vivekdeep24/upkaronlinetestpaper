@@ -70,6 +70,16 @@ function fromRow(get) {
   return q;
 }
 
+const L = 'ABCDEF';
+const exportQuestions = (qs) => sheet([...COLUMNS], qs.map((q) => COLUMNS.map((c) => {
+  const [, l, lang] = c.match(/^option_([a-e])_(en|hi)$/) || [];
+  if (l) return q.options['abcde'.indexOf(l)]?.[lang] || '';
+  if (c === 'answer') return q.type === 'numeric' ? String(q.value) : q.answer.map((a) => L[a]).join(',');
+  if (c === 'tolerance') return q.type === 'numeric' ? String(q.tolerance || 0) : '';
+  const m = c.match(/^(passage|question|explanation)_(en|hi)$/);
+  return m ? q[m[1] === 'question' ? 'text' : m[1]]?.[m[2]] || '' : q[c] || '';
+})), COLUMNS.map((c) => (/question|passage|explanation/.test(c) ? 40 : 14)));
+
 // Shared by the form and the import.
 function checkQuestion(q) {
   if (!q.text.en && !q.text.hi && !q.image) return 'Write the question in English or Hindi.';
@@ -85,4 +95,4 @@ function checkQuestion(q) {
   return '';
 }
 
-module.exports = { template, parseQuestions, checkQuestion, sheet, COLUMNS };
+module.exports = { exportQuestions, template, parseQuestions, checkQuestion, sheet, COLUMNS };

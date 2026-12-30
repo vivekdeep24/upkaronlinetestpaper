@@ -1,0 +1,1 @@
+<div class="omr omr-hero" aria-hidden="true"><div class="omr-head">Answer sheet<span>01:14:32</span></div><% [2, 0, 3, null, 1, 2, null, 0, 1, 3].forEach((f, i) => { %><div class="omr-row<%= i === 6 ? ' marked' : '' %>"><b><%= i + 11 %></b><% for (let o = 0; o < 4; o++) { %><i class="<%= f === o ? 'on' : '' %>"><%= letter(o) %></i><% } %></div><% }) %></div>

@@ -50,6 +50,21 @@ const jsonScript = (o) => JSON.stringify(o).replace(/</g, '\\u003c').replace(/\u
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 // Text in both languages; the reader's language button shows one of them. Output is already escaped.
 const bi = (o) => (o?.en && o?.hi ? `<span class="en">${esc(o.en)}</span><span class="hi" lang="hi">${esc(o.hi)}</span>` : `<span>${esc(o?.en || o?.hi)}</span>`);
+// Notes, articles and pages are written in Markdown. Raw HTML in them is shown as text, never run.
+const md = require('markdown-it')({ html: false, linkify: true, breaks: true });
+const markdown = (s) => md.render(String(s || ''));
+const iconCache = new Map();
+function icon(name, size = 20) {
+  if (!iconCache.has(name)) {
+    let svg = '';
+    try { svg = require('fs').readFileSync(require('path').join(__dirname, '../node_modules/lucide-static/icons', `${String(name).replace(/[^a-z0-9-]/g, '')}.svg`), 'utf8').replace(/<!--[\s\S]*?-->\s*/, '').replace(/\s*class="[^"]*"/, '').replace(/\s+/g, ' '); } catch { /* unknown icon */ }
+    iconCache.set(name, svg);
+  }
+  return iconCache.get(name).replace(/width="24"/, `width="${size}"`).replace(/height="24"/, `height="${size}"`).replace('<svg', '<svg class="ic" aria-hidden="true"');
+}
+const KINDS = { mock: 'Full mock test', sectional: 'Sectional test', live: 'Live test', quiz: 'Quiz', pyq: 'Previous year paper' };
+const ARTICLES = { 'current-affairs': 'Current affairs', 'exam-update': 'Exam update', blog: 'Blog' };
+const safeUrl = (v) => { const s = str(v, 1000); if (s && !/^(https?:\/\/|\/(?!\/))/i.test(s)) fail(400, 'Links must start with https:// or /.'); return s; };
 const letter = (i) => 'ABCDEFGH'[i] || '?';
 
-module.exports = { HttpError, fail, str, arr, num, int, id, ratio, ratioText, slugify, escapeRe, round2, parseIst, toInput, date, day, dur, rupees, n2, jsonScript, esc, bi, letter };
+module.exports = { HttpError, fail, str, arr, num, int, id, ratio, ratioText, slugify, escapeRe, round2, parseIst, toInput, date, day, dur, rupees, n2, jsonScript, esc, bi, letter, markdown, icon, KINDS, ARTICLES, safeUrl };

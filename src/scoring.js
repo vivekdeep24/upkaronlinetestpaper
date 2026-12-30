@@ -106,8 +106,9 @@ async function leaderboard(paperId, limit = 100) {
 }
 
 async function seriesLeaderboard(seriesId, limit = 100) {
+  const papers = await Paper.distinct('_id', { series: seriesId });
   const rows = await Attempt.aggregate([
-    { $match: { series: seriesId, no: 1, status: 'done', score: { $ne: null } } },
+    { $match: { paper: { $in: papers }, no: 1, status: 'done', score: { $ne: null } } },
     { $group: { _id: '$user', score: { $sum: '$score' }, maxScore: { $sum: '$maxScore' }, papers: { $sum: 1 }, timeTaken: { $sum: '$timeTaken' } } },
     { $sort: { score: -1, timeTaken: 1 } }, { $limit: limit },
     { $lookup: { from: 'users', localField: '_id', foreignField: '_id', as: 'user' } }, { $unwind: '$user' },

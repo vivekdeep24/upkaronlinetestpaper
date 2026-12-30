@@ -3,7 +3,8 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const url = process.env.TEST_MONGO_URL || 'mongodb://127.0.0.1:27017/testseries_test';
 if (!/_test$/.test(url)) throw new Error('The test database name must end in _test, because the tests empty it.');
-const { connect, mongoose, User, Series, Plan, Question, Paper, Enrolment, Attempt } = require('../src/db');
+const M = require('../src/db');
+const { connect, mongoose, User, Series, Plan, Question, Paper, Enrolment, Attempt } = M;
 const { createApp } = require('../src/app');
 const { hashPassword } = require('../src/auth');
 const S = require('../src/scoring');
@@ -130,14 +131,14 @@ test('taking a paper, marking and ranking', async () => {
   assert.equal((await a.post(`/papers/${paper}/start`)).status, 403);
   await admin.post(`/admin/series/${series}/plans`, { name: 'Practice', price: '1999', mrp: '5000', phases: '0', active: '1' });
   const plan = String((await Plan.findOne())._id);
-  assert.equal((await a.post(`/plans/${plan}/enrol`, { reference: '' })).status, 400);
-  assert.equal((await a.post(`/plans/${plan}/enrol`, { reference: 'UPI12345' })).status, 302);
-  assert.equal((await a.post(`/plans/${plan}/enrol`, { reference: 'UPI12345' })).status, 409);
+  assert.equal((await a.post(`/buy/plan/${plan}`, { reference: '' })).status, 400);
+  assert.equal((await a.post(`/buy/plan/${plan}`, { reference: 'UPI12345' })).status, 302);
+  assert.equal((await a.post(`/buy/plan/${plan}`, { reference: 'UPI12345' })).status, 409);
   assert.equal((await a.post(`/papers/${paper}/start`)).status, 403);
   const e = await Enrolment.findOne();
-  assert.equal((await a.post(`/admin/enrolments/${e._id}`, { status: 'active' })).status, 403);
-  await admin.post(`/admin/enrolments/${e._id}`, { status: 'active' });
-  for (const m of ['bharat', 'charu']) await admin.post('/admin/enrolments', { email: `${m}@test.local`, plan });
+  assert.equal((await a.post(`/admin/orders/${e._id}`, { status: 'active' })).status, 403);
+  await admin.post(`/admin/orders/${e._id}`, { status: 'active' });
+  for (const m of ['bharat', 'charu']) await admin.post('/admin/orders', { email: `${m}@test.local`, product: `plan:${plan}` });
 
   const start = async (cl) => { const x = await cl.post(`/papers/${paper}/start`); assert.equal(x.status, 302, x.text); return oid(x.to.split('/attempts/')[1]); };
   const A = await start(a), B = await start(b), C = await start(c);
@@ -165,7 +166,7 @@ test('taking a paper, marking and ranking', async () => {
   const rk = await S.rankOf(await Attempt.findById(A).lean());
   assert.deepEqual([rk.rank, rk.total, rk.percentile], [2, 3, 66.67]);
 
-  for (const u of [`/attempts/${A}/result`, `/attempts/${A}/solutions`, `/papers/${paper}/ranking`, '/series/csat-2027/ranking', '/series/csat-2027', '/dashboard', `/papers/${paper}`, '/', '/account']) assert.equal((await a.get(u)).status, 200, u);
+  for (const u of [`/attempts/${A}/result`, `/attempts/${A}/solutions`, `/papers/${paper}/ranking`, '/series/csat-2027/ranking', '/series/csat-2027', '/dashboard', '/my-tests', '/progress', '/orders', `/papers/${paper}`, '/', '/account']) assert.equal((await a.get(u)).status, 200, u);
   assert.match((await a.get(`/attempts/${A}/solutions`)).text, /SECRET-EXPLANATION/);
   assert.equal((await b.get(`/attempts/${A}/result`)).status, 404);
 
@@ -207,11 +208,12 @@ test('time limit, windows and late answers', async () => {
 
 test('every admin page opens, and student text is escaped', async () => {
   const q = String((await Question.findOne({ 'text.en': /script/ }))._id), p = String((await Paper.findOne({ title: 'Test 1' }))._id);
-  for (const u of ['', '/series', `/series/${series}`, `/series/${series}/build`, `/papers/${paper}`, `/papers/${p}`, `/papers/${paper}/preview`, `/papers/${paper}/results`, `/papers/${paper}/results.xlsx`, '/questions', '/questions?q=(&page=1', `/questions?paper=${p}&section=${'a'.repeat(24)}`, '/questions/new', '/questions/import', '/questions/template.xlsx', `/questions/${q}`, '/enrolments', '/enrolments?status=active', '/students?q=asha', '/settings']) {
+  for (const u of ['', '/series', `/series/${series}`, `/series/${series}/build`, `/papers/${paper}`, `/papers/${p}`, `/papers/${paper}/preview`, `/papers/${paper}/results`, `/papers/${paper}/results.xlsx`, '/questions', '/questions?q=(&page=1', `/questions?paper=${p}&section=${'a'.repeat(24)}`, '/questions/new', '/questions/import', '/questions/template.xlsx', `/questions/${q}`, '/orders', '/orders?status=active', '/orders/export.xlsx', '/students?q=asha', `/students/${(await User.findOne({ email: 'asha@test.local' }))._id}`, '/students/export.xlsx', '/questions/export.xlsx', '/papers', '/papers?kind=quiz', '/doubts', '/reports', '/reports?days=7', '/staff', '/activity', '/settings', ...require('../src/modules').flatMap((m) => [`/content/${m.key}`, `/content/${m.key}/new`])]) {
     const r = await admin.get(`/admin${u}`);
     assert.equal(r.status, 200, u);
     assert.doesNotMatch(r.text, /<script>alert/, u);
   }
+  assert.doesNotMatch((await admin.get('/admin/reports')).text, /No tests were taken/);
   assert.equal((await admin.get('/admin/papers/xyz')).status, 404);
   const img = new FormData(); for (const [k, v] of Object.entries({ type: 'single', text_en: 'pic', option0_en: 'a', option1_en: 'b', answer: '0' })) img.append(k, v);
   img.append('image', new Blob(['<svg onload=alert(1)>']), 'x.png');
@@ -225,4 +227,109 @@ test('an admin can block a student and delete an attempt', async () => {
   const u = await User.findOne({ email: 'bharat@test.local' });
   await admin.post(`/admin/students/${u._id}`, { action: 'block' });
   assert.match((await b.get('/dashboard')).to, /^\/login/);
+});
+
+test('passes, coupons and single papers', async () => {
+  const add = (key, v) => admin.post(`/admin/content/${key}`, { active: '1', ...v });
+  assert.equal((await add('passes', { name: 'Year Pass', days: '365', price: '1000', mrp: '2000', features: 'One\nTwo' })).status, 302);
+  assert.equal((await add('coupons', { code: 'save20', kind: 'percent', value: '20', maxDiscount: '150', perUser: '1', maxUses: '0' })).status, 302);
+  assert.equal((await add('coupons', { code: 'SAVE20', kind: 'flat', value: '5' })).status, 409);
+  assert.equal((await add('coupons', { code: 'TOOBIG', kind: 'percent', value: '120' })).status, 400);
+  const pass = await M.Pass.findOne();
+  let r = await admin.post('/admin/papers', { kind: 'live', title: 'Paid live' });
+  const pid = oid(r.to), p = await Paper.findById(pid);
+  await admin.post(`/admin/papers/${pid}/add`, { section: String(p.sections[0]._id), questions: String(qs[0]._id) });
+  await Paper.updateOne({ _id: pid }, { $set: { published: true, free: false } });
+  assert.equal((await c.post(`/papers/${pid}/start`)).status, 403);
+
+  assert.match((await c.get(`/buy/pass/${pass._id}?coupon=SAVE20`)).text, /850/); // 20% is 200, capped at 150
+  assert.match((await c.get(`/buy/pass/${pass._id}?coupon=NOPE`)).text, /not valid/);
+  assert.equal((await c.post(`/buy/pass/${pass._id}`, { coupon: 'save20', reference: '' })).status, 400);
+  assert.equal((await c.post(`/buy/pass/${pass._id}`, { coupon: 'save20', reference: 'UPI999' })).status, 302);
+  const o = await Enrolment.findOne({ kind: 'pass' });
+  assert.deepEqual([o.price, o.listPrice, o.coupon, o.status], [850, 1000, 'SAVE20', 'pending']);
+  assert.equal((await c.post(`/papers/${pid}/start`)).status, 403);
+  await admin.post(`/admin/orders/${o._id}`, { status: 'active' });
+  assert.equal((await c.post(`/papers/${pid}/start`)).status, 302);
+  assert.equal((await c.post(`/buy/plan/${(await Plan.findOne())._id}`, { coupon: 'SAVE20', reference: 'UPI998' })).status, 400); // one use each
+  await Enrolment.updateOne({ _id: o._id }, { $set: { expiresAt: new Date(Date.now() - 1000) } });
+  await Attempt.deleteMany({ paper: pid });
+  assert.equal((await c.post(`/papers/${pid}/start`)).status, 403); // the pass has run out
+  assert.equal((await admin.post(`/admin/content/passes/${pass._id}/delete`)).status, 400); // still used by an order
+});
+
+test('practice never opens the key of a paper', async () => {
+  const inPaper = String(qs[0]._id), [free] = await Question.insertMany([{ subject: 'Maths', topic: 'P', text: { en: 'practise me' }, options: [{ en: 'a' }, { en: 'b' }], answer: [1], explanation: { en: 'WHY-B' } }]);
+  await admin.post('/admin/questions/bulk', { action: 'practice-on', questions: [inPaper, String(free._id)] });
+  assert.equal((await Question.findById(inPaper)).practice, false);
+  assert.equal((await a.json('POST', '/practice/answer', { q: inPaper, v: [0] })).status, 404);
+  const page = await a.get('/practice/start?subject=Maths&topic=P');
+  assert.equal(page.status, 200); assert.doesNotMatch(page.text, /WHY-B|"answer"/);
+  const r = JSON.parse((await a.json('POST', '/practice/answer', { q: String(free._id), v: [1] })).text);
+  assert.deepEqual([r.r, r.answer, r.explanation.en], [1, [1], 'WHY-B']);
+  const p = await Paper.findOne({ title: 'Test 2' });
+  assert.equal((await admin.post(`/admin/papers/${p._id}/add`, { section: String(p.sections[0]._id), questions: String(free._id) })).status, 400);
+});
+
+test('bookmarks and doubts need open answers', async () => {
+  const [hiddenQ] = await Question.insertMany([{ text: { en: 'unseen' }, options: [{ en: 'a' }, { en: 'b' }], answer: [1] }]), q = String(qs[1]._id);
+  assert.equal((await a.json('POST', `/bookmarks/${hiddenQ._id}`, {})).status, 403);
+  assert.equal((await a.post('/doubts', { question: String(hiddenQ._id), text: 'Tell me the answer' })).status, 403);
+  assert.deepEqual(JSON.parse((await a.json('POST', `/bookmarks/${q}`, {})).text), { saved: true });
+  assert.match((await a.get('/saved')).text, /two/);
+  assert.equal((await a.post('/doubts', { question: q, kind: 'error', text: 'Option C looks <b>wrong</b>' })).status, 302);
+  const d = await M.Doubt.findOne();
+  assert.match((await admin.get('/admin/doubts')).text, /&lt;b&gt;wrong/);
+  await admin.post(`/admin/doubts/${d._id}`, { reply: 'It is right.' });
+  assert.match((await a.get('/doubts')).text, /It is right\./);
+  assert.match((await a.get('/inbox')).text, /repl/i);
+  assert.doesNotMatch((await c.get('/doubts')).text, /It is right\./);
+});
+
+test('content modules, notes for pass holders and switched-off modules', async () => {
+  const add = (key, v) => admin.post(`/admin/content/${key}`, { active: '1', ...v });
+  await add('categories', { name: 'SSC', icon: 'briefcase' });
+  const cat = await M.Category.findOne();
+  assert.equal((await add('exams', { name: 'SSC CGL' })).status, 400); // no category
+  assert.equal((await add('exams', { name: 'SSC CGL', category: String(cat._id), about: 'Hi <img src=x onerror=alert(1)>' })).status, 302);
+  assert.equal((await admin.post(`/admin/content/categories/${cat._id}/delete`)).status, 400);
+  let r = await a.get('/exams/ssc-cgl');
+  assert.equal(r.status, 200); assert.doesNotMatch(r.text, /<img src=x/);
+  assert.match((await a.get('/')).text, /SSC CGL/);
+
+  const pdf = (body) => { const f = new FormData(); for (const [k, v] of Object.entries({ title: 'Paid note', subject: 'Maths', active: '1', body: 'PAID-TEXT' })) f.append(k, v); f.append('file', new Blob([body], { type: 'application/pdf' }), 'n.pdf'); return admin.req('POST', '/admin/content/notes', f); };
+  assert.equal((await pdf('<html>')).status, 400);
+  assert.equal((await pdf('%PDF-1.4 test')).status, 302);
+  const n = await M.Note.findOne();
+  try {
+    r = await a.get(`/notes/${n._id}`);
+    assert.equal(r.status, 200); assert.doesNotMatch(r.text, /PAID-TEXT/);
+    assert.equal((await a.get(`/notes/${n._id}/file`)).status, 403);
+    assert.equal((await admin.get(`/notes/${n._id}/file`)).status, 200);
+  } finally { require('fs').rmSync(require('path').join(require('../src/files').FILES, require('path').basename(n.file))); }
+  assert.equal((await add('classes', { title: 'Paid class', startsAt: '2099-01-01T10:00', link: 'https://meet.example/SECRET' })).status, 302);
+  assert.doesNotMatch((await a.get('/classes')).text, /SECRET/);
+  await add('announcements', { title: 'Hello', place: 'both', link: 'javascript:alert(1)' });
+  assert.doesNotMatch((await a.get('/')).text, /javascript:/);
+
+  for (const u of ['/exams', '/test-series', '/live-tests', '/quizzes', '/previous-papers', '/pass', '/practice', '/notes', '/current-affairs', '/classes', '/books', '/search?q=ssc', '/saved', '/doubts', '/inbox']) assert.equal((await a.get(u)).status, 200, u);
+  for (const u of ['/', '/exams', '/test-series', '/pass', '/practice', '/notes', '/classes', '/search?q=(']) assert.equal((await new Client().get(u)).status, 200, u);
+  await M.Setting.updateOne({ _id: 'site' }, { $set: { hidden: ['books'] } }, { upsert: true });
+  require('../src/site').refresh();
+  assert.equal((await a.get('/books')).status, 404);
+  assert.doesNotMatch((await a.get('/')).text, /href="\/books"/);
+});
+
+test('staff roles open only their own part of the admin', async () => {
+  await User.create({ name: 'Ed', email: 'ed@test.local', role: 'editor', passHash: await hashPassword('editor-pass') });
+  await User.create({ name: 'Su', email: 'su@test.local', role: 'support', passHash: await hashPassword('support-pass') });
+  const ed = new Client(), su = new Client();
+  await ed.post('/login', { email: 'ed@test.local', password: 'editor-pass' });
+  await su.post('/login', { email: 'su@test.local', password: 'support-pass' });
+  const codes = async (cl, list) => Promise.all(list.map(async (u) => (await cl.get(`/admin${u}`)).status));
+  const pages = ['', '/questions', '/content/notes', '/orders', '/students', '/content/coupons', '/staff', '/settings', '/reports', '/activity'];
+  assert.deepEqual(await codes(ed, pages), [200, 200, 200, 403, 403, 403, 403, 403, 403, 403]);
+  assert.deepEqual(await codes(su, pages), [200, 403, 403, 200, 200, 403, 403, 403, 403, 403]);
+  assert.equal((await su.post('/admin/questions/bulk', { action: 'delete', questions: String(qs[0]._id) })).status, 403);
+  assert.ok(await M.Log.countDocuments());
 });

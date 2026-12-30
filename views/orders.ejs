@@ -1,0 +1,5 @@
+<%- include('partials/top', { side: true }) %>
+<h1>My orders</h1>
+<% if (!list.length) { %><p class="empty">You have not bought anything yet. <a href="/pass">See the pass</a> or <a href="/test-series">test series</a>.</p><% } %>
+<div class="prows"><% for (const e of list) { const over = e.expiresAt && e.expiresAt < new Date(); %><article class="prow"><div class="prow-main"><h3><%= e.planName %></h3><p class="muted"><%= e.series?.title || 'All tests and notes' %></p><p class="when">Ordered <%= day(e.createdAt) %>, <%= rupees(e.price) %><%= e.coupon ? ` with coupon ${e.coupon}` : '' %></p></div><div class="prow-end"><span class="pill<%= over || e.status === 'rejected' ? ' bad' : e.status === 'pending' ? ' warn' : ' ok' %>"><%= over ? 'Expired' : e.status === 'pending' ? 'Checking payment' : e.status === 'rejected' ? 'Not approved' : `Valid until ${day(e.expiresAt)}` %></span><% if (e.status === 'active' && !over) { %><a class="btn small" href="<%= e.series ? `/series/${e.series.slug}` : '/test-series' %>">Open tests</a><% } %></div></article><% } %></div>
+<%- include('partials/bottom') %>

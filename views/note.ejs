@@ -1,0 +1,4 @@
+<%- include('partials/top') %>
+<p class="crumb"><a href="/notes">Study notes</a></p><h1><%= note.title %></h1><p class="muted"><%= [note.subject, note.exam?.name].filter(Boolean).join(', ') %></p>
+<% if (!allowed) { %><div class="locked"><%- icon('lock', 28) %><p>This note is for Pass holders.</p><a class="btn gold" href="/pass">See the pass</a></div><% } else { %><% if (note.file) { %><p><a class="btn" href="/notes/<%= note._id %>/file"><%- icon('download', 18) %>Open PDF</a></p><% } %><div class="md math"><%- markdown(note.body) %></div><% } %>
+<%- include('partials/bottom') %>

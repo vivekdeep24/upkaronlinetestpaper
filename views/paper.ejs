@@ -1,8 +1,8 @@
 <%- include('partials/top') %>
-<p class="crumb"><a href="/series/<%= series.slug %>"><%= series.title %></a></p>
+<p class="crumb"><% if (series) { %><a href="/series/<%= series.slug %>"><%= series.title %></a><% } else if (paper.exam) { %><a href="/exams/<%= paper.exam.slug %>"><%= paper.exam.name %></a><% } else { %><a href="/exams">Exams</a><% } %></p>
 <div class="head"><h1><%= paper.title %></h1><a class="btn ghost" href="/papers/<%= paper._id %>/ranking">Ranking</a></div>
 <p class="facts"><span><b><%= count(paper) %></b> questions</span><span><b><%= n2(total(paper)) %></b> marks</span><span><b><%= paper.durationMin %></b> minutes</span></p>
-<div class="scroll"><table><thead><tr><th>Section</th><th class="num">Questions</th><th class="num">Marks each</th><th class="num">Cut for a wrong answer</th></tr></thead><tbody>
+<div class="scroll card flush"><table><thead><tr><th>Section</th><th class="num">Questions</th><th class="num">Marks each</th><th class="num">Cut for a wrong answer</th></tr></thead><tbody>
 <% for (const s of paper.sections) { if (!s.questions.length) continue; %><tr><td><%= s.name %></td><td class="num"><%= s.questions.length %></td><td class="num"><%= n2(s.marks) %></td><td class="num"><%= n2(s.marks * s.negative) %></td></tr><% } %></tbody></table></div>
 <h2>Before you start</h2>
 <ul class="prose">
@@ -16,7 +16,7 @@
 <% const run = attempts.find((a) => a.status === 'running'), done = attempts.filter((a) => a.status === 'done'); %>
 <div class="row">
 <% if (run) { %><a class="btn big" href="/attempts/<%= run._id %>">Continue paper</a>
-<% } else if (!allowed) { %><a class="btn big" href="/series/<%= series.slug %>#plans">Enrol to open this paper</a>
+<% } else if (!allowed) { %><a class="btn big gold" href="/pass"><%- icon('lock', 18) %>Open with a pass</a><% if (series) { %><a class="btn big ghost" href="/series/<%= series.slug %>#plans">See plans for this series</a><% } %>
 <% } else if (window === 'soon') { %><p class="notice">This paper opens <%= date(paper.startsAt) %>.</p>
 <% } else if (window === 'closed') { %><p class="notice">This paper closed <%= date(paper.endsAt) %>.</p>
 <% } else if (done.length >= paper.attemptsAllowed) { %><p class="notice">You have used all your attempts for this paper.</p>

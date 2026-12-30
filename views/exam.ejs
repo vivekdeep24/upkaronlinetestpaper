@@ -1,9 +1,6 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title><%= paper.title %></title><link rel="icon" href="/static/icon.svg" type="image/svg+xml">
-<% for (const w of [400, 600, 700]) { %><link rel="stylesheet" href="/vendor/latin/latin-<%= w %>.css"><link rel="stylesheet" href="/vendor/deva/devanagari-<%= w %>.css"><% } %>
-<link rel="stylesheet" href="/vendor/katex/katex.min.css"><link rel="stylesheet" href="/static/app.css">
-<script src="/vendor/katex/katex.min.js" defer></script><script src="/vendor/katex/contrib/auto-render.min.js" defer></script>
+<title><%= paper.title %></title><%- include('partials/head') %>
 <script src="/static/app.js" defer></script><script src="/static/exam.js" defer></script></head>
 <body class="lang-hi exam">
 <script type="application/json" id="data"><%- jsonScript(data) %></script>

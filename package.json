@@ -1,19 +1,20 @@
 {
   "name": "pd-test-series",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "description": "Online test series: exam site and admin backend",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
     "create-admin": "node scripts/create-admin.js",
     "seed": "node scripts/seed.js",
-    "test": "node --test --test-concurrency=1 test/*.test.js"
+    "test": "node --test --test-concurrency=1 test/*.test.js",
+    "upgrade": "node scripts/upgrade.js",
+    "backup": "node scripts/backup.js",
+    "restore": "node scripts/backup.js --restore"
   },
   "license": "UNLICENSED",
   "dependencies": {
     "@fontsource/mukta": "^6.0.0",
-    "@fontsource/noto-sans": "^6.0.1",
-    "@fontsource/noto-sans-devanagari": "^6.0.0",
     "csv-parse": "^7.0.3",
     "ejs": "^7.0.2",
     "express": "^5.3.0",

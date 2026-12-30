@@ -1,0 +1,3 @@
+<%- include('partials/top') %>
+<h1>Books</h1><% if (exam) { %><p>Showing books for <b><%= exam.name %></b>. <a href="/books">Show all</a></p><% } %><% if (!list.length) { %><p class="empty">Books will appear here once they are added.</p><% } %><%- include('partials/books', { list }) %>
+<%- include('partials/bottom') %>

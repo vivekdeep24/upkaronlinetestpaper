@@ -1,0 +1,1 @@
+<a class="tile" href="/exams/<%= e.slug %>"><% if (e.image) { %><img src="<%= e.image %>" alt="" width="36" height="36"><% } else { %><span class="mono" aria-hidden="true"><%= e.name.replace(/[^\p{L} ]/gu, '').split(' ').filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase() %></span><% } %><span><%= e.name %></span><%- icon('chevron-right', 16) %></a>

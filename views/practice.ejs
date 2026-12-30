@@ -1,0 +1,5 @@
+<%- include('partials/top') %>
+<h1>Practice by topic</h1><p class="lead">Answer without a timer and see the explanation after each question.</p>
+<% if (!subjects.length) { %><p class="empty">Practice questions will appear here once they are added.</p><% } %>
+<% for (const [s, topics] of subjects) { %><section><h2><%= s %></h2><div class="topics"><% for (const t of topics) { %><a class="topic" href="/practice/start?subject=<%= encodeURIComponent(s) %>&topic=<%= encodeURIComponent(t.topic) %>"><b><%= t.topic || 'Mixed' %></b><span class="muted"><%= t.n %> questions</span><% if (t.done) { %><span class="meter wide" aria-hidden="true"><i style="width:<%= Math.round((t.done / t.n) * 100) %>%"></i></span><span class="muted"><%= t.done %> done, <%= t.right %> correct</span><% } else { %><span class="go">Start</span><% } %></a><% } %></div></section><% } %>
+<%- include('partials/bottom') %>

@@ -1,59 +1,76 @@
 const crypto = require('crypto');
-const fs = require('fs/promises');
-const path = require('path');
 const express = require('express');
-const multer = require('multer');
-const { User, Session, Setting, Series, Plan, Question, Paper, Enrolment, Attempt } = require('../db');
+const M = require('../db');
+const { User, Session, Setting, Series, Plan, Question, Paper, Enrolment, Attempt, Exam, Pass, Doubt, Log } = M;
 const S = require('../scoring');
-const { hashPassword } = require('../auth');
+const { hashPassword, can } = require('../auth');
 const imp = require('../import');
 const U = require('../util');
+const site = require('../site');
+const { upload, saveImage } = require('../files');
 const { fail, str, arr, num, int, id, ratio } = U;
 
 const r = express.Router();
-const go = (res, url, ok) => res.redirect(ok ? `${url}${url.includes('?') ? '&' : '?'}ok=${encodeURIComponent(ok)}` : url);
-const upload = (mb) => multer({ storage: multer.memoryStorage(), limits: { fileSize: mb * 1024 * 1024, files: 4 } });
-const UPLOADS = path.join(__dirname, '../../uploads');
-
-async function saveImage(file) {
-  if (!file) return undefined;
-  const b = file.buffer, h = b.subarray(0, 12);
-  const ext = h.readUInt32BE(0) === 0x89504e47 ? 'png' : h[0] === 0xff && h[1] === 0xd8 ? 'jpg' : h.toString('latin1', 0, 4) === 'GIF8' ? 'gif'
-    : h.toString('latin1', 0, 4) === 'RIFF' && h.toString('latin1', 8, 12) === 'WEBP' ? 'webp' : null;
-  if (!ext) fail(400, 'Images must be PNG, JPG, WEBP or GIF.');
-  const name = `${crypto.randomBytes(12).toString('hex')}.${ext}`;
-  await fs.writeFile(path.join(UPLOADS, name), b);
-  return `/uploads/${name}`;
-}
+const go = (res, url, ok) => {
+  if (ok) Log.create({ user: res.locals.user._id, text: ok, url }).catch((e) => console.error('log failed', e.message));
+  return res.redirect(ok ? `${url}${url.includes('?') ? '&' : '?'}ok=${encodeURIComponent(ok)}` : url);
+};
+// Each part of the admin belongs to an area, and each staff role opens some areas. Unknown paths stay closed to all but administrators.
+const AREA = { '': 'overview', series: 'series', papers: 'papers', questions: 'questions', orders: 'orders', enrolments: 'orders', students: 'students', doubts: 'doubts', attempts: 'attempts' };
+r.use((req, res, next) => {
+  const parts = req.path.split('/').filter(Boolean);
+  if (parts[0] === 'content') return next(); // checked per module
+  const area = parts[0] === 'papers' && /^results/.test(parts[2] || '') ? 'results' : AREA[parts[0] || ''] || 'admin';
+  if (!can(req.user, area) && !(area === 'results' && can(req.user, 'papers'))) fail(403, 'Your account does not have access to this part of the admin.');
+  next();
+});
 const page = (req) => int(req.query.page, 1, 1, 100000);
 const PER = 50;
 const qs = (req, extra) => { const p = new URLSearchParams(); for (const [k, v] of Object.entries({ ...req.query, ok: '', ...extra })) if (typeof v !== 'object' && v !== '' && v != null) p.set(k, v); return p.toString(); };
 const count = (p) => p.sections.reduce((n, s) => n + s.questions.length, 0);
 
+r.use('/content', require('./content')(go, qs));
+
 // ---------- overview ----------
+const IST = 'Asia/Kolkata';
+async function perDay(model, field, match, days, sum = 1) {
+  const today = U.toInput(new Date()).slice(0, 10), from = new Date(U.parseIst(`${today}T00:00`).getTime() - (days - 1) * 864e5);
+  const rows = await model.aggregate([{ $match: { ...match, [field]: { $gte: from } } }, { $group: { _id: { $dateToString: { date: `$${field}`, format: '%Y-%m-%d', timezone: IST } }, n: { $sum: sum } } }]);
+  return [...Array(days).keys()].map((i) => { const d = U.toInput(new Date(from.getTime() + i * 864e5)).slice(0, 10); return { d, n: rows.find((x) => x._id === d)?.n || 0 }; });
+}
+const money = async (match) => (await Enrolment.aggregate([{ $match: { status: 'active', ...match } }, { $group: { _id: null, n: { $sum: '$price' } } }]))[0]?.n || 0;
 r.get('/', async (req, res) => {
-  const [students, questions, papers, done, pending, recent] = await Promise.all([
-    User.countDocuments({ role: 'student' }), Question.countDocuments(), Paper.countDocuments({ published: true }), Attempt.countDocuments({ status: 'done' }),
-    Enrolment.countDocuments({ status: 'pending' }),
-    Attempt.find({ status: 'done' }).select('-answers -results').sort({ submittedAt: -1 }).limit(10).populate('user', 'name').populate('paper', 'title').lean(),
+  const month = U.parseIst(`${U.toInput(new Date()).slice(0, 7)}-01T00:00`), sales = can(req.user, 'orders');
+  const [students, newStudents, questions, papers, drafts, done, orders, doubts, revenue, recent, trend] = await Promise.all([
+    User.countDocuments({ role: 'student' }), User.countDocuments({ role: 'student', createdAt: { $gte: month } }), Question.countDocuments(), Paper.countDocuments({ published: true }), Paper.countDocuments({ published: false }), Attempt.countDocuments({ status: 'done' }),
+    Enrolment.countDocuments({ status: 'pending' }), Doubt.countDocuments({ status: 'open' }), sales ? money({ createdAt: { $gte: month } }) : 0,
+    Attempt.find({ status: 'done' }).select('-answers -results').sort({ submittedAt: -1 }).limit(8).populate('user', 'name').populate('paper', 'title').lean(),
+    perDay(Attempt, 'submittedAt', { status: 'done' }, 14),
   ]);
-  res.render('admin/overview', { title: 'Overview', students, questions, papers, done, pending, recent: recent.filter((a) => a.user && a.paper) });
+  res.render('admin/overview', { title: 'Dashboard', students, newStudents, questions, papers, drafts, done, orders, doubts, revenue, sales, trend, recent: recent.filter((a) => a.user && a.paper) });
 });
 
 // ---------- series (sets of papers) ----------
+const examList = () => Exam.find().select('name').sort({ name: 1 }).lean();
+async function examId(v) {
+  if (!str(v)) return undefined;
+  const e = id(v);
+  if (!(await Exam.exists({ _id: e }))) fail(400, 'Choose an exam from the list.');
+  return e;
+}
 r.get('/series', async (req, res) => {
-  const list = await Series.find().sort({ createdAt: -1 }).lean();
+  const list = await Series.find().sort({ createdAt: -1 }).populate('examRef', 'name').lean();
   const papers = await Paper.aggregate([{ $group: { _id: '$series', n: { $sum: 1 }, live: { $sum: { $cond: ['$published', 1, 0] } } } }]);
   for (const s of list) s.papers = papers.find((p) => String(p._id) === String(s._id)) || { n: 0, live: 0 };
-  res.render('admin/series-list', { title: 'Sets of papers', list });
+  res.render('admin/series-list', { title: 'Test series', list, exams: await examList() });
 });
 r.post('/series', async (req, res) => {
   const title = str(req.body?.title, 150);
   if (!title) fail(400, 'Give the set a name.');
   let slug = U.slugify(title);
   if (await Series.exists({ slug })) slug += `-${crypto.randomBytes(3).toString('hex')}`;
-  const s = await Series.create({ title, slug, exam: str(req.body.exam, 80) });
-  go(res, `/admin/series/${s._id}`, 'Set created. Now add papers to it.');
+  const s = await Series.create({ title, slug, examRef: await examId(req.body.examRef) });
+  go(res, `/admin/series/${s._id}`, 'Test series created. Now add papers to it.');
 });
 const getSeries = async (v) => (await Series.findById(id(v))) || fail(404, 'That set of papers does not exist.');
 r.get('/series/:id', async (req, res) => {
@@ -61,7 +78,7 @@ r.get('/series/:id', async (req, res) => {
   const [papers, plans] = await Promise.all([Paper.find({ series: series._id }).sort({ phase: 1, order: 1, createdAt: 1 }).lean(), Plan.find({ series: series._id }).sort({ price: 1 }).lean()]);
   const attempts = await Attempt.aggregate([{ $match: { series: series._id } }, { $group: { _id: '$paper', n: { $sum: 1 } } }]);
   for (const p of papers) p.attempts = attempts.find((a) => String(a._id) === String(p._id))?.n || 0;
-  res.render('admin/series', { title: series.title, series, papers, plans, count });
+  res.render('admin/series', { title: series.title, series, papers, plans, count, exams: await examList() });
 });
 r.post('/series/:id', async (req, res) => {
   const s = await getSeries(req.params.id), b = req.body || {};
@@ -71,9 +88,9 @@ r.post('/series/:id', async (req, res) => {
   const top = await Paper.findOne({ series: s._id }).sort({ phase: -1 }).lean();
   if (top && top.phase >= phases.length) fail(400, 'A phase that still has papers cannot be removed. Move or delete its papers first.');
   if (await Plan.exists({ series: s._id, phases: { $gte: phases.length } })) fail(400, 'A plan still includes the phase you removed. Change the plan first.');
-  Object.assign(s, { title: str(b.title, 150), exam: str(b.exam, 80), description: str(b.description, 2000), phases, published: b.published === '1' });
+  Object.assign(s, { title: str(b.title, 150), examRef: await examId(b.examRef), popular: b.popular === '1', description: str(b.description, 2000), phases, published: b.published === '1' });
   await s.save();
-  go(res, `/admin/series/${s._id}`, 'Set saved.');
+  go(res, `/admin/series/${s._id}`, 'Test series saved.');
 });
 r.post('/series/:id/publish-papers', async (req, res) => {
   const s = await getSeries(req.params.id);
@@ -88,7 +105,7 @@ r.post('/series/:id/delete', async (req, res) => {
   if (await Enrolment.exists({ series: s._id })) fail(400, 'Students are enrolled in this set. Unpublish it instead.');
   await Plan.deleteMany({ series: s._id });
   await s.deleteOne();
-  go(res, '/admin/series', 'Set deleted.');
+  go(res, '/admin/series', 'Test series deleted.');
 });
 
 // ---------- plans ----------
@@ -136,7 +153,7 @@ r.post('/series/:id/build', async (req, res) => {
   const picks = [];
   for (const sec of sections) {
     if (!fill || !sec.count) { picks.push(null); continue; }
-    const pool = shuffle((await Question.find(bankFilter(sec)).select('_id').lean()).map((q) => q._id).filter((q) => !used.has(String(q))));
+    const pool = shuffle((await Question.find({ ...bankFilter(sec), practice: { $ne: true } }).select('_id').lean()).map((q) => q._id).filter((q) => !used.has(String(q))));
     const need = sec.count * totalPapers;
     if (pool.length < need) fail(400, `"${sec.name}" needs ${need} unused questions (${sec.count} for each of ${totalPapers} papers) but the bank has ${pool.length} that match. Add questions, use fewer per paper, or create empty papers.`);
     const take = pool.slice(0, need);
@@ -149,7 +166,7 @@ r.post('/series/:id/build', async (req, res) => {
       const i = docs.length;
       const from = startsAt && new Date(startsAt.getTime() + i * gap * 864e5);
       docs.push({
-        series: s._id, phase: ph, order: numbered + i + 1, title: pattern.includes('{n}') ? pattern.replaceAll('{n}', numbered + i + 1).replaceAll('{phase}', s.phases[ph]) : `${pattern} ${numbered + i + 1}`,
+        series: s._id, exam: s.examRef, phase: ph, order: numbered + i + 1, title: pattern.includes('{n}') ? pattern.replaceAll('{n}', numbered + i + 1).replaceAll('{phase}', s.phases[ph]) : `${pattern} ${numbered + i + 1}`,
         instructions: str(b.instructions, 5000), durationMin: int(b.durationMin, 120, 1, 600), attemptsAllowed: int(b.attemptsAllowed, 1, 1, 20),
         startsAt: from, endsAt: from && open ? new Date(from.getTime() + open * 864e5) : undefined,
         sections: sections.map((x, j) => ({ name: x.name, marks: x.marks, negative: x.negative, questions: picks[j] ? picks[j].slice(i * x.count, (i + 1) * x.count) : [] })),
@@ -165,6 +182,7 @@ const getPaper = async (v) => (await Paper.findById(id(v))) || fail(404, 'That p
 const attempted = (p) => Attempt.exists({ paper: p._id });
 async function publishProblem(p) {
   if (!count(p)) return 'Add at least one question before publishing.';
+  if (p.kind === 'live' && !(p.startsAt && p.endsAt)) return 'Set the opening and closing time of this live test.';
   if (p.showSolutions === 'end' && !p.endsAt) return 'Set a closing time, or show answers right after submitting.';
   const all = p.sections.flatMap((s) => s.questions.map(String));
   if ((await Question.countDocuments({ _id: { $in: all } })) !== new Set(all).size) return 'A question in this paper no longer exists. Remove it first.';
@@ -173,13 +191,42 @@ async function publishProblem(p) {
 r.post('/series/:id/papers', async (req, res) => {
   const s = await getSeries(req.params.id);
   const n = await Paper.countDocuments({ series: s._id });
-  const p = await Paper.create({ series: s._id, phase: int(req.body?.phase, 0, 0, s.phases.length - 1), order: n + 1, title: str(req.body?.title, 150) || `Test ${n + 1}`, sections: [{ name: 'General', marks: 1, negative: 0 }] });
+  const p = await Paper.create({ series: s._id, exam: s.examRef, phase: int(req.body?.phase, 0, 0, s.phases.length - 1), order: n + 1, title: str(req.body?.title, 150) || `Test ${n + 1}`, sections: [{ name: 'General', marks: 1, negative: 0 }] });
   go(res, `/admin/papers/${p._id}`, 'Paper created. Add its questions below.');
+});
+const KIND_DEFAULTS = {
+  mock: { durationMin: 60, sections: [{ name: 'General', marks: 1, negative: 0.25 }] }, sectional: { durationMin: 20, sections: [{ name: 'General', marks: 1, negative: 0.25 }] },
+  live: { durationMin: 60, showSolutions: 'end', free: true, sections: [{ name: 'General', marks: 1, negative: 0.25 }] }, quiz: { durationMin: 10, free: true, attemptsAllowed: 3, sections: [{ name: 'Quiz', marks: 1, negative: 0 }] },
+  pyq: { durationMin: 120, free: true, attemptsAllowed: 5, sections: [{ name: 'General', marks: 1, negative: 0.25 }] },
+};
+const kindOf = (v) => (Object.hasOwn(U.KINDS, v) ? v : '');
+r.get('/papers', async (req, res) => {
+  const f = {}, kind = kindOf(req.query.kind), exam = str(req.query.exam), q = str(req.query.q, 100);
+  if (kind) f.kind = kind;
+  if (exam) f.exam = id(exam);
+  if (q) f.title = new RegExp(U.escapeRe(q), 'i');
+  if (req.query.status) f.published = req.query.status === 'published';
+  const n = await Paper.countDocuments(f);
+  const list = await Paper.find(f).sort({ _id: -1 }).skip((page(req) - 1) * PER).limit(PER).populate('series', 'title').populate('exam', 'name').lean();
+  const taken = await Attempt.aggregate([{ $match: { paper: { $in: list.map((p) => p._id) } } }, { $group: { _id: '$paper', n: { $sum: 1 } } }]);
+  for (const p of list) p.attempts = taken.find((a) => String(a._id) === String(p._id))?.n || 0;
+  res.render('admin/papers', { title: kind ? { mock: 'Mock tests', sectional: 'Sectional tests', live: 'Live tests', quiz: 'Quizzes', pyq: 'Previous year papers' }[kind] : 'All papers', list, n, kind, exam, q, status: str(req.query.status), exams: await examList(), count, page: page(req), pages: Math.ceil(n / PER), qs: (x) => qs(req, x) });
+});
+r.post('/papers', async (req, res) => {
+  const kind = kindOf(req.body?.kind) || 'quiz', title = str(req.body?.title, 150);
+  if (!title) fail(400, 'Give the paper a name.');
+  const p = await Paper.create({ ...KIND_DEFAULTS[kind], kind, title, exam: await examId(req.body.exam), year: int(req.body.year, 0, 0, 2100) || undefined });
+  go(res, `/admin/papers/${p._id}`, `${U.KINDS[kind]} created. Add its questions below.`);
+});
+r.post('/papers/:id/copy', async (req, res) => {
+  const { _id, createdAt, updatedAt, __v, sample, ...p } = (await getPaper(req.params.id)).toObject();
+  const n = await Paper.create({ ...p, title: `${p.title} (copy)`.slice(0, 150), published: false, sections: p.sections.map(({ _id: x, ...s }) => s) });
+  go(res, `/admin/papers/${n._id}`, 'Copy made as a draft.');
 });
 r.get('/papers/:id', async (req, res) => {
   const paper = (await getPaper(req.params.id)).toObject();
   const [series, questions, attempts, f] = await Promise.all([Series.findById(paper.series).lean(), S.paperQuestions(paper), Attempt.countDocuments({ paper: paper._id }), facets()]);
-  res.render('admin/paper', { title: paper.title, paper, series, questions, attempts, problem: await publishProblem(paper), count, ...f });
+  res.render('admin/paper', { title: paper.title, paper, series, exams: await examList(), questions, attempts, problem: await publishProblem(paper), count, ...f });
 });
 r.post('/papers/:id', async (req, res) => {
   const p = await getPaper(req.params.id), b = req.body || {}, s = await Series.findById(p.series).lean();
@@ -188,7 +235,7 @@ r.post('/papers/:id', async (req, res) => {
   if (startsAt && endsAt && endsAt <= startsAt) fail(400, 'The closing time must be after the opening time.');
   if (!str(b.title)) fail(400, 'Give the paper a name.');
   Object.assign(p, {
-    title: str(b.title, 150), phase: int(b.phase, 0, 0, s.phases.length - 1), order: int(b.order, p.order, 0, 9999), instructions: str(b.instructions, 5000),
+    title: str(b.title, 150), kind: kindOf(b.kind) || p.kind, exam: await examId(b.exam), year: int(b.year, 0, 0, 2100) || undefined, phase: s ? int(b.phase, 0, 0, s.phases.length - 1) : 0, order: int(b.order, p.order, 0, 9999), instructions: str(b.instructions, 5000),
     durationMin: int(b.durationMin, 120, 1, 600), attemptsAllowed: int(b.attemptsAllowed, 1, 1, 20), startsAt, endsAt, free: b.free === '1', showSolutions: b.showSolutions === 'end' ? 'end' : 'submit',
   });
   let remark = false;
@@ -215,7 +262,7 @@ r.post('/papers/:id/delete', async (req, res) => {
   const p = await getPaper(req.params.id);
   if (await attempted(p)) fail(400, 'Students have taken this paper, so it cannot be deleted. Hide it instead.');
   await p.deleteOne();
-  go(res, `/admin/series/${p.series}`, 'Paper deleted.');
+  go(res, p.series ? `/admin/series/${p.series}` : `/admin/papers?kind=${p.kind}`, 'Paper deleted.');
 });
 async function unlocked(req) {
   const p = await getPaper(req.params.id);
@@ -255,9 +302,9 @@ r.post('/papers/:id/move', async (req, res) => {
 });
 r.post('/papers/:id/random', async (req, res) => {
   const p = await unlocked(req), b = req.body || {}, sec = getSection(p, b.section), n = int(b.count, 10, 1, 300);
-  const others = await Paper.find({ series: p.series }).select('sections.questions').lean();
+  const others = await Paper.find(p.series ? { series: p.series } : { kind: p.kind, exam: p.exam || null }).select('sections.questions').lean();
   const used = new Set([p.toObject(), ...others].flatMap((x) => x.sections.flatMap((s) => s.questions.map(String))));
-  const pool = shuffle((await Question.find(bankFilter({ subject: str(b.subject), topic: str(b.topic), difficulty: str(b.difficulty) })).select('_id').lean()).map((q) => q._id).filter((q) => !used.has(String(q))));
+  const pool = shuffle((await Question.find({ ...bankFilter({ subject: str(b.subject), topic: str(b.topic), difficulty: str(b.difficulty) }), practice: { $ne: true } }).select('_id').lean()).map((q) => q._id).filter((q) => !used.has(String(q))));
   if (pool.length < n) fail(400, `Only ${pool.length} unused questions match. Lower the number or widen the filter.`);
   sec.questions.push(...pool.slice(0, n));
   await p.save();
@@ -305,10 +352,12 @@ r.post('/attempts/:id/delete', async (req, res) => {
 r.get('/questions', async (req, res) => {
   const f = bankFilter({ subject: str(req.query.subject), topic: str(req.query.topic), difficulty: str(req.query.difficulty) }), q = str(req.query.q, 100);
   if (q) { const re = new RegExp(U.escapeRe(q), 'i'); f.$or = [{ 'text.en': re }, { 'text.hi': re }, { 'passage.en': re }, { 'passage.hi': re }]; }
+  if (req.query.practice) f.practice = req.query.practice === 'yes' ? true : { $ne: true };
   let paper = null;
   if (req.query.paper) {
     paper = (await getPaper(req.query.paper)).toObject();
     f._id = { $nin: paper.sections.flatMap((s) => s.questions) };
+    f.practice = { $ne: true };
   }
   const n = await Question.countDocuments(f);
   const list = await Question.find(f).sort({ _id: -1 }).skip((page(req) - 1) * PER).limit(PER).lean();
@@ -320,10 +369,38 @@ r.post('/papers/:id/add', async (req, res) => {
   const ids = [...new Set(arr(req.body.questions).map((x) => String(id(x))))].filter((x) => !have.has(x));
   if (!ids.length) fail(400, 'Tick at least one question.');
   if ((await Question.countDocuments({ _id: { $in: ids } })) !== ids.length) fail(400, 'One of these questions no longer exists. Reload the list.');
+  if (await Question.exists({ _id: { $in: ids }, practice: true })) fail(400, 'Practice shows the answer, so a practice question cannot be in a paper. Take it out of practice first.');
   sec.questions.push(...ids);
   await p.save();
   go(res, `/admin/papers/${p._id}`, `${ids.length} questions added to ${sec.name}.`);
 });
+r.post('/questions/bulk', async (req, res) => {
+  const b = req.body || {}, ids = [...new Set(arr(b.questions).map((x) => String(id(x))))], f = { _id: { $in: ids } };
+  if (!ids.length) fail(400, 'Tick at least one question.');
+  let ok;
+  if (b.action === 'practice-on' || b.action === 'practice-off') {
+    const on = b.action === 'practice-on';
+    const skip = on ? new Set((await Paper.find({ 'sections.questions': { $in: ids } }).select('sections.questions').lean()).flatMap((p) => p.sections.flatMap((s) => s.questions.map(String)))) : new Set();
+    const use = ids.filter((x) => !skip.has(x));
+    await Question.updateMany({ _id: { $in: use } }, { $set: { practice: on } });
+    ok = `${use.length} questions ${on ? 'opened for' : 'removed from'} practice.${use.length < ids.length ? ` ${ids.length - use.length} were skipped because a paper uses them, and practice would show their answers.` : ''}`;
+  } else if (b.action === 'move') {
+    const set = {};
+    if (str(b.subject)) set.subject = str(b.subject, 100);
+    if (str(b.topic)) set.topic = str(b.topic, 100);
+    if (['easy', 'medium', 'hard'].includes(b.difficulty)) set.difficulty = b.difficulty;
+    if (!Object.keys(set).length) fail(400, 'Enter a subject, topic or difficulty to set.');
+    await Question.updateMany(f, { $set: set });
+    ok = `${ids.length} questions updated.`;
+  } else if (b.action === 'delete') {
+    const used = new Set((await Paper.find({ 'sections.questions': { $in: ids } }).select('sections.questions').lean()).flatMap((p) => p.sections.flatMap((s) => s.questions.map(String))));
+    const free = ids.filter((x) => !used.has(x));
+    await Question.deleteMany({ _id: { $in: free } });
+    ok = `${free.length} questions deleted.${free.length < ids.length ? ` ${ids.length - free.length} were kept because a paper uses them.` : ''}`;
+  } else fail(400, 'Choose what to do with the ticked questions.');
+  go(res, '/admin/questions', ok);
+});
+r.get('/questions/export.xlsx', async (req, res) => res.attachment('question-bank.xlsx').send(await imp.exportQuestions(await Question.find().sort({ _id: 1 }).lean())));
 async function questionForm(req, res, q) {
   const usedIn = q._id ? await Paper.find({ 'sections.questions': q._id }).select('title').lean() : [];
   res.render('admin/question', { title: q._id ? 'Edit question' : 'New question', q, usedIn, back: { paper: str(req.query.paper, 24), section: str(req.query.section, 24) }, ...(await facets()) });
@@ -344,6 +421,7 @@ r.post('/questions/import', upload(10).single('file'), async (req, res) => {
   if (!req.file) fail(400, 'Choose a file first.');
   const { questions, errors } = await imp.parseQuestions(req.file);
   if (errors.length) return res.status(400).render('admin/import', { title: 'Import questions', errors, paper: paper && paper.toObject(), section: str(b.section, 24) });
+  if (!paper && b.practice === '1') questions.forEach((q) => { q.practice = true; });
   const made = await Question.insertMany(questions);
   if (paper) { sec.questions.push(...made.map((q) => q._id)); await paper.save(); }
   go(res, paper ? `/admin/papers/${paper._id}` : '/admin/questions', `${made.length} questions imported.`);
@@ -355,7 +433,7 @@ async function readQuestion(req) {
   const b = req.body || {}, two = (k, max) => ({ en: str(b[`${k}_en`], max), hi: str(b[`${k}_hi`], max) });
   const q = {
     type: ['single', 'multi', 'numeric'].includes(b.type) ? b.type : 'single', subject: str(b.subject, 100) || 'General', topic: str(b.topic, 100),
-    difficulty: ['easy', 'medium', 'hard'].includes(b.difficulty) ? b.difficulty : 'medium', passage: two('passage'), text: two('text'), explanation: two('explanation'), options: [], answer: [],
+    practice: b.practice === '1', difficulty: ['easy', 'medium', 'hard'].includes(b.difficulty) ? b.difficulty : 'medium', passage: two('passage'), text: two('text'), explanation: two('explanation'), options: [], answer: [],
   };
   if (q.type === 'numeric') { q.value = num(b.value, NaN); q.tolerance = num(b.tolerance, 0); } else {
     q.options = [0, 1, 2, 3, 4, 5].map((i) => two(`option${i}`, 5000));
@@ -373,6 +451,7 @@ r.post('/questions', pics, async (req, res) => {
   if (why) fail(400, why);
   let p = null, sec = null;
   if (b.paper) { req.params.id = b.paper; p = await unlocked(req); sec = getSection(p, b.section); }
+  if (p) q.practice = false;
   const made = await Question.create(q);
   if (p) { sec.questions.push(made._id); await p.save(); }
   const back = p ? `paper=${p._id}&section=${sec._id}` : '';
@@ -384,6 +463,7 @@ r.post('/questions/:id', pics, async (req, res) => {
   const q = await readQuestion(req), why = imp.checkQuestion({ image: old.image, ...q });
   if (why) fail(400, why);
   const papers = await Paper.find({ 'sections.questions': old._id }).select('_id').lean();
+  if (q.practice && papers.length) fail(400, 'A paper uses this question, so it cannot also be a practice question: practice shows the answer.');
   const taken = [];
   for (const p of papers) if (await attempted(p)) taken.push(p);
   if (taken.length && (q.type !== old.type || q.options.length !== old.options.length)) fail(400, 'Students have answered this question, so its type and number of options are locked. You can still correct the text and the answer.');
@@ -403,71 +483,158 @@ r.post('/questions/:id/delete', async (req, res) => {
   go(res, '/admin/questions', 'Question deleted.');
 });
 
-// ---------- enrolments ----------
-r.get('/enrolments', async (req, res) => {
-  const status = ['pending', 'active', 'rejected'].includes(req.query.status) ? req.query.status : 'pending';
-  const n = await Enrolment.countDocuments({ status });
-  const list = await Enrolment.find({ status }).sort({ createdAt: -1 }).skip((page(req) - 1) * PER).limit(PER).populate('user', 'name email phone').populate('series', 'title').lean();
-  // Tests finished out of tests in the plan, which the cashback team needs.
+// ---------- orders (passes and plans) ----------
+r.get('/enrolments', (req, res) => res.redirect('/admin/orders'));
+const orderFilter = (req) => { const f = {}, st = str(req.query.status); if (['pending', 'active', 'rejected'].includes(st)) f.status = st; if (['pass', 'plan'].includes(req.query.kind)) f.kind = req.query.kind; return f; };
+const products = async () => {
+  const [passes, plans] = await Promise.all([Pass.find({ active: true }).sort({ order: 1 }).lean(), Plan.find({ active: true }).populate('series', 'title').lean()]);
+  return [...passes.map((p) => ({ v: `pass:${p._id}`, label: `Pass: ${p.name}` })), ...plans.filter((p) => p.series).map((p) => ({ v: `plan:${p._id}`, label: `${p.series.title}: ${p.name}` }))];
+};
+r.get('/orders', async (req, res) => {
+  if (req.query.status === undefined) req.query.status = 'pending';
+  const f = orderFilter(req), n = await Enrolment.countDocuments(f);
+  const list = await Enrolment.find(f).sort({ _id: -1 }).skip((page(req) - 1) * PER).limit(PER).populate('user', 'name email phone').populate('series', 'title').lean();
+  // Papers finished out of papers in the plan, which the cashback team needs.
   for (const e of list) {
     if (!e.user || !e.series) continue;
-    const papers = await Paper.find({ series: e.series._id, phase: { $in: e.phases }, published: true }).select('_id').lean();
-    const done = await Attempt.find({ user: e.user._id, paper: { $in: papers.map((p) => p._id) }, no: 1, status: 'done' }).select('score maxScore').lean();
-    e.total = papers.length; e.done = done.length;
-    const max = done.reduce((a, x) => a + (x.maxScore || 0), 0);
-    e.pct = max ? U.round2((done.reduce((a, x) => a + (x.score || 0), 0) / max) * 100) : null;
+    const papers = await Paper.distinct('_id', { series: e.series._id, phase: { $in: e.phases }, published: true });
+    e.total = papers.length; e.done = await Attempt.countDocuments({ user: e.user._id, paper: { $in: papers }, no: 1, status: 'done' });
   }
-  const plans = await Plan.find({ active: true }).populate('series', 'title').lean();
-  res.render('admin/enrolments', { title: 'Enrolments', list: list.filter((e) => e.user && e.series), status, n, plans: plans.filter((p) => p.series), page: page(req), pages: Math.ceil(n / PER), qs: (x) => qs(req, x) });
+  const totals = await Enrolment.aggregate([{ $group: { _id: '$status', n: { $sum: 1 } } }]);
+  res.render('admin/orders', { title: 'Orders', list: list.filter((e) => e.user), n, status: str(req.query.status), kind: str(req.query.kind), totals: Object.fromEntries(totals.map((t) => [t._id, t.n])), products: await products(), page: page(req), pages: Math.ceil(n / PER), qs: (x) => qs(req, x) });
 });
-r.post('/enrolments', async (req, res) => {
+r.get('/orders.xlsx', (req, res) => res.redirect('/admin/orders/export.xlsx'));
+r.get('/orders/export.xlsx', async (req, res) => {
+  const list = await Enrolment.find(orderFilter(req)).sort({ _id: -1 }).populate('user', 'name email phone').populate('series', 'title').lean();
+  const buf = await imp.sheet(['Date', 'Student', 'Email', 'Mobile', 'Type', 'Product', 'Test series', 'List price', 'Coupon', 'Paid', 'Reference', 'Status', 'Valid until'], list.map((e) => [U.date(e.createdAt), e.user?.name, e.user?.email, e.user?.phone, e.kind, e.planName, e.series?.title, e.listPrice ?? e.price, e.coupon, e.price, e.reference, e.status, U.day(e.expiresAt)]));
+  res.attachment('orders.xlsx').send(buf);
+});
+async function grant(user, product, reference) {
+  const [kind, pid] = str(product).split(':');
+  const x = kind === 'pass' ? await Pass.findById(id(pid)).lean() : kind === 'plan' ? await Plan.findById(id(pid)).lean() : null;
+  if (!x) fail(400, 'Choose a pass or plan.');
+  const days = kind === 'pass' ? x.days : x.validityDays;
+  await Enrolment.create({ kind, user: user._id, [kind]: x._id, series: x.series, phases: x.phases || [], planName: x.name, price: reference ? x.price : 0, listPrice: x.price, reference: reference || 'Given free by staff', status: 'active', expiresAt: new Date(Date.now() + days * 864e5) });
+  return x.name;
+}
+r.post('/orders', async (req, res) => {
   const user = await User.findOne({ email: str(req.body?.email, 200).toLowerCase() }).lean();
   if (!user) fail(404, 'No student has that email. Ask them to create an account first.');
-  const plan = (await Plan.findById(id(req.body.plan)).lean()) || fail(404, 'That plan does not exist.');
-  await Enrolment.create({ user: user._id, series: plan.series, plan: plan._id, planName: plan.name, phases: plan.phases, price: plan.price, reference: str(req.body.reference, 100) || 'Added by admin', status: 'active', expiresAt: new Date(Date.now() + plan.validityDays * 864e5) });
-  go(res, '/admin/enrolments?status=active', `${user.name} is enrolled in ${plan.name}.`);
+  const name = await grant(user, req.body.product, str(req.body.reference, 100));
+  go(res, '/admin/orders?status=active', `${user.name} now has ${name}.`);
 });
-r.post('/enrolments/:id', async (req, res) => {
-  const e = (await Enrolment.findById(id(req.params.id)).populate('plan')) || fail(404, 'That request does not exist.');
+r.post('/orders/:id', async (req, res) => {
+  const e = (await Enrolment.findById(id(req.params.id)).populate('plan').populate('pass')) || fail(404, 'That order does not exist.');
   const to = req.body?.status === 'active' ? 'active' : 'rejected', was = e.status;
+  if (to === 'active' && was !== 'active') e.expiresAt = new Date(Date.now() + (e.plan?.validityDays || e.pass?.days || 365) * 864e5);
   e.status = to;
-  if (to === 'active' && was !== 'active') e.expiresAt = new Date(Date.now() + (e.plan?.validityDays || 365) * 864e5);
   await e.save();
-  go(res, `/admin/enrolments?status=${was}`, to === 'active' ? 'Enrolment approved. The papers are open for this student.' : 'Enrolment rejected.');
+  go(res, `/admin/orders?status=${was}`, to === 'active' ? 'Order approved. The student can start now.' : was === 'active' ? 'Order cancelled.' : 'Order rejected.');
 });
 
 // ---------- students ----------
 r.get('/students', async (req, res) => {
-  const q = str(req.query.q, 100), f = {};
+  const q = str(req.query.q, 100), f = { role: 'student' };
   if (q) { const re = new RegExp(U.escapeRe(q), 'i'); f.$or = [{ name: re }, { email: re }, { phone: re }]; }
+  if (req.query.status === 'blocked') f.blocked = true;
   const n = await User.countDocuments(f);
-  const list = await User.find(f).sort({ _id: -1 }).skip((page(req) - 1) * PER).limit(PER).lean();
+  const list = await User.find(f).sort({ _id: -1 }).skip((page(req) - 1) * PER).limit(PER).populate('exam', 'name').lean();
   const done = await Attempt.aggregate([{ $match: { user: { $in: list.map((u) => u._id) }, status: 'done' } }, { $group: { _id: '$user', n: { $sum: 1 } } }]);
   for (const u of list) u.done = done.find((d) => String(d._id) === String(u._id))?.n || 0;
-  res.render('admin/students', { title: 'Students', list, n, q, page: page(req), pages: Math.ceil(n / PER), qs: (x) => qs(req, x) });
+  res.render('admin/students', { title: 'Students', list, n, q, status: str(req.query.status), page: page(req), pages: Math.ceil(n / PER), qs: (x) => qs(req, x) });
+});
+r.get('/students/export.xlsx', async (req, res) => {
+  const list = await User.find({ role: 'student' }).sort({ _id: -1 }).populate('exam', 'name').lean();
+  res.attachment('students.xlsx').send(await imp.sheet(['Name', 'Email', 'Mobile', 'Preparing for', 'Joined', 'Status'], list.map((u) => [u.name, u.email, u.phone, u.exam?.name, U.day(u.createdAt), u.blocked ? 'Blocked' : 'Active'])));
+});
+const getStudent = async (v) => (await User.findOne({ _id: id(v), role: 'student' })) || fail(404, 'That student does not exist.');
+r.get('/students/:id', async (req, res) => {
+  const u = (await (await getStudent(req.params.id)).populate('exam', 'name')).toObject();
+  const [orders, attempts, doubts] = await Promise.all([Enrolment.find({ user: u._id }).sort({ _id: -1 }).lean(), Attempt.find({ user: u._id }).select('-answers -results').sort({ startedAt: -1 }).limit(100).populate('paper', 'title kind').lean(), Doubt.find({ user: u._id }).sort({ _id: -1 }).limit(20).lean()]);
+  res.render('admin/student', { title: u.name, u, orders, attempts: attempts.filter((a) => a.paper), doubts, products: can(req.user, 'orders') ? await products() : [] });
 });
 r.post('/students/:id', async (req, res) => {
-  const u = (await User.findById(id(req.params.id))) || fail(404, 'That student does not exist.');
-  if (u.role === 'admin') fail(400, 'Administrator accounts cannot be changed here.');
-  if (req.body?.action === 'password') {
-    const pw = str(req.body.password, 200);
+  const u = await getStudent(req.params.id), b = req.body || {}, at = `/admin/students/${u._id}`;
+  if (b.action === 'give') return go(res, at, `${u.name} now has ${await grant(u, b.product, '')}.`);
+  let ok;
+  if (b.action === 'password') {
+    const pw = typeof b.password === 'string' ? b.password : '';
     if (pw.length < 8) fail(400, 'Use a password of at least 8 characters.');
     u.passHash = await hashPassword(pw);
-  } else u.blocked = !u.blocked;
+    ok = `New password set for ${u.name}.`;
+  } else if (b.action === 'block') { u.blocked = !u.blocked; ok = `${u.name} is ${u.blocked ? 'blocked' : 'active again'}.`; } else fail(400, 'Choose an action.');
   await u.save();
   await Session.deleteMany({ user: u._id });
-  go(res, '/admin/students', req.body?.action === 'password' ? `New password set for ${u.name}.` : `${u.name} is ${u.blocked ? 'blocked' : 'active again'}.`);
+  go(res, at, ok);
+});
+
+// ---------- doubts and reported errors ----------
+r.get('/doubts', async (req, res) => {
+  const status = req.query.status === 'answered' ? 'answered' : 'open', f = { status };
+  if (['doubt', 'error'].includes(req.query.kind)) f.kind = req.query.kind;
+  const n = await Doubt.countDocuments(f);
+  const list = await Doubt.find(f).sort({ _id: status === 'open' ? 1 : -1 }).skip((page(req) - 1) * PER).limit(PER).populate('user', 'name').populate('question').populate('exam', 'name').lean();
+  res.render('admin/doubts', { title: 'Doubts and reports', list, n, status, kind: str(req.query.kind), page: page(req), pages: Math.ceil(n / PER), qs: (x) => qs(req, x) });
+});
+r.post('/doubts/:id', async (req, res) => {
+  const d = (await Doubt.findById(id(req.params.id))) || fail(404, 'That doubt does not exist.'), reply = str(req.body?.reply, 5000);
+  if (!reply) fail(400, 'Write a reply first.');
+  const was = d.status;
+  Object.assign(d, { reply, repliedBy: req.user._id, repliedAt: new Date(), status: 'answered' });
+  await d.save();
+  go(res, `/admin/doubts?status=${was}`, 'Reply sent to the student.');
+});
+
+// ---------- reports ----------
+r.get('/reports', async (req, res) => {
+  const days = [7, 30, 90].includes(Number(req.query.days)) ? Number(req.query.days) : 30, from = new Date(Date.now() - days * 864e5);
+  const [signups, tests, revenue, papers, sales, subjects] = await Promise.all([
+    perDay(User, 'createdAt', { role: 'student' }, days), perDay(Attempt, 'submittedAt', { status: 'done' }, days), perDay(Enrolment, 'createdAt', { status: 'active' }, days, '$price'),
+    Attempt.aggregate([{ $match: { status: 'done', submittedAt: { $gte: from } } }, { $group: { _id: '$paper', n: { $sum: 1 }, score: { $sum: '$score' }, max: { $sum: '$maxScore' } } }, { $sort: { n: -1 } }, { $limit: 10 }, { $lookup: { from: Paper.collection.name, localField: '_id', foreignField: '_id', as: 'paper' } }, { $unwind: '$paper' }, { $project: { n: 1, score: 1, max: 1, 'paper.title': 1 } }]),
+    Enrolment.aggregate([{ $match: { status: 'active', createdAt: { $gte: from } } }, { $group: { _id: { name: '$planName', kind: '$kind' }, n: { $sum: 1 }, sum: { $sum: '$price' } } }, { $sort: { sum: -1 } }, { $limit: 20 }]),
+    Question.aggregate([{ $group: { _id: '$subject', n: { $sum: 1 }, practice: { $sum: { $cond: ['$practice', 1, 0] } } } }, { $sort: { n: -1 } }, { $limit: 30 }]),
+  ]);
+  res.render('admin/reports', { title: 'Reports', days, signups, tests, revenue, papers, sales, subjects });
+});
+
+// ---------- staff and activity ----------
+const ROLES = { admin: 'Administrator: everything', editor: 'Content editor: exams, papers, questions and study material', support: 'Support: orders, students, doubts and results' };
+r.get('/staff', async (req, res) => res.render('admin/staff', { title: 'Staff accounts', list: await User.find({ role: { $ne: 'student' } }).sort({ _id: 1 }).lean(), ROLES }));
+r.post('/staff', async (req, res) => {
+  const b = req.body || {}, email = str(b.email, 200).toLowerCase(), name = str(b.name, 80), role = Object.hasOwn(ROLES, b.role) ? b.role : 'editor', pw = typeof b.password === 'string' ? b.password : '';
+  if (!name || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) fail(400, 'Enter a name and a valid email address.');
+  if (pw.length < 10) fail(400, 'Use a password of at least 10 characters.');
+  if (await User.exists({ email })) fail(409, 'An account with this email already exists.');
+  await User.create({ name, email, role, passHash: await hashPassword(pw) });
+  go(res, '/admin/staff', `${name} can now log in.`);
+});
+r.post('/staff/:id', async (req, res) => {
+  const u = (await User.findOne({ _id: id(req.params.id), role: { $ne: 'student' } })) || fail(404, 'That account does not exist.'), b = req.body || {};
+  if (String(u._id) === String(req.user._id)) fail(400, 'You cannot change your own access. Ask another administrator.');
+  if (b.action === 'block') u.blocked = !u.blocked; else if (Object.hasOwn(ROLES, b.role)) u.role = b.role; else fail(400, 'Choose a role.');
+  await u.save();
+  if (u.blocked) await Session.deleteMany({ user: u._id });
+  go(res, '/admin/staff', b.action === 'block' ? `${u.name} is ${u.blocked ? 'blocked' : 'active again'}.` : `${u.name} is now ${ROLES[u.role].split(':')[0].toLowerCase()}.`);
+});
+r.get('/activity', async (req, res) => {
+  const n = await Log.countDocuments();
+  res.render('admin/activity', { title: 'Activity', list: await Log.find().sort({ _id: -1 }).skip((page(req) - 1) * PER).limit(PER).populate('user', 'name').lean(), page: page(req), pages: Math.ceil(n / PER), qs: (x) => qs(req, x) });
 });
 
 // ---------- settings ----------
-r.get('/settings', (req, res) => res.render('admin/settings', { title: 'Settings' }));
+r.get('/settings', (req, res) => res.render('admin/settings', { title: 'Settings', MODULES: site.MODULES }));
 r.post('/settings', upload(2).single('logo'), async (req, res) => {
   const b = req.body || {}, v = {};
-  for (const k of ['siteName', 'heroTitle', 'heroText', 'phone', 'email', 'payNote']) v[k] = str(b[k], 1000);
+  for (const k of ['siteName', 'heroTitle', 'heroText', 'phone', 'email', 'payNote', 'address']) v[k] = str(b[k], 1000);
+  for (const k of ['facebook', 'instagram', 'youtube', 'telegram']) v[k] = U.safeUrl(b[k]);
+  v.whatsapp = str(b.whatsapp, 20).replace(/\D/g, '');
   if (!v.siteName) fail(400, 'Enter the site name.');
+  const shown = new Set(arr(b.modules));
+  v.hidden = site.MODULES.map((m) => m.key).filter((k) => !shown.has(k));
   const logo = await saveImage(req.file);
   if (logo) v.logo = logo; else if (b.dropLogo === '1') v.logo = '';
   await Setting.updateOne({ _id: 'site' }, { $set: v }, { upsert: true });
+  site.refresh();
   go(res, '/admin/settings', 'Settings saved.');
 });
 

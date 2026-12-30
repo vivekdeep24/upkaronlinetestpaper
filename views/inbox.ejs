@@ -1,0 +1,5 @@
+<%- include('partials/top') %>
+<h1>Notifications</h1>
+<% const all = [...inbox.map((n) => ({ at: n.createdAt, t: n.title, b: n.body, l: n.link, lt: n.linkText || 'See details' })), ...replies.map((d) => ({ at: d.repliedAt, t: d.kind === 'error' ? 'Reply to the mistake you reported' : 'Reply to your doubt', b: d.reply, l: '/doubts', lt: 'Open' }))].sort((a, b) => b.at - a.at); if (!all.length) { %><p class="empty">You have no notifications.</p><% } %>
+<div class="prows"><% for (const n of all) { %><article class="prow"><div class="prow-main"><h3><%= n.t %><% if (!seen || n.at > seen) { %> <span class="pill live">New</span><% } %></h3><% if (n.b) { %><p class="pre clip"><%= n.b %></p><% } %><p class="when"><%= date(n.at) %></p></div><% if (n.l) { %><div class="prow-end"><a class="btn small ghost" href="<%= n.l %>"><%= n.lt %></a></div><% } %></article><% } %></div>
+<%- include('partials/bottom') %>

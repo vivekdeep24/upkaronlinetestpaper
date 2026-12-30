@@ -1,0 +1,2 @@
+<% const top = locals.max || Math.max(1, ...rows.map((r) => r.v)), every = Math.ceil(rows.length / 8); %>
+<div class="bars" role="img" aria-label="<%= rows.map((r) => r.tip).join('; ') %>"><% rows.forEach((r, i) => { %><div class="bcol" tabindex="0" data-tip="<%= r.tip %>"><i style="height:<%= Math.round((r.v / top) * 100) %>%"></i><small><%= i % every === 0 ? r.label : '' %></small></div><% }) %></div>

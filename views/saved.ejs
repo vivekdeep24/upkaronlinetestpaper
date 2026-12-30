@@ -1,0 +1,5 @@
+<%- include('partials/top') %>
+<div class="head"><h1>Saved questions</h1><%- include('partials/lang') %></div>
+<% if (!list.length) { %><p class="empty">Press Save on any question in your answers page and it will be kept here for revision.</p><% } %>
+<% for (const b of list) { const q = b.question; %><article class="sol"><header><span class="muted"><%= [q.subject, q.topic].filter(Boolean).join(', ') %></span><button class="link" data-save="<%= q._id %>" data-gone aria-pressed="true"><%- icon('bookmark', 18) %><span>Saved</span></button></header><%- include('partials/qbody', { q }) %><% if (q.type !== 'numeric') { %><ol class="opts"><% q.options.forEach((o, i) => { %><li><i><%= letter(i) %></i><span class="math pre"><%- bi(o) %></span></li><% }) %></ol><% } %><details class="exp"><summary>Show answer</summary><p><b><%= q.type === 'numeric' ? q.value : q.answer.map(letter).join(', ') %></b></p><div class="pre math"><%- bi(q.explanation) %></div></details></article><% } %>
+<%- include('partials/bottom') %>

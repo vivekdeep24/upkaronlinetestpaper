@@ -1,0 +1,5 @@
+<%- include('partials/top') %>
+<h1>All exams</h1><p class="lead">Choose an exam to see its tests, papers, notes and updates.</p>
+<% if (!menu.length) { %><p class="empty">Exams will appear here once they are added.</p><% } %>
+<% for (const c of menu) { %><section class="cat" id="<%= c.slug %>"><h2><%- icon(c.icon, 24) %><%= c.name %></h2><div class="tiles"><% for (const e of c.exams) { %><%- include('partials/exam-tile', { e }) %><% } %></div></section><% } %>
+<%- include('partials/bottom') %>

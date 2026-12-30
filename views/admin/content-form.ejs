@@ -1,0 +1,17 @@
+<%- include('../partials/top') %>
+<p class="crumb"><a href="/admin/content/<%= m.key %>"><%= m.title %></a></p><h1><%= title %></h1>
+<form method="post" action="/admin/content/<%= m.key %><%= x._id ? `/${x._id}` : '' %>" enctype="multipart/form-data" class="form card grid2">
+<% for (const f of m.fields) { const v = x[f.k], wide = f.wide || ['markdown', 'textarea', 'lines', 'icon'].includes(f.type); %>
+<% if (f.type === 'bool') { %><label class="check full"><input type="checkbox" name="<%= f.k %>" value="1"<%= v ? ' checked' : '' %>><%= f.label %></label>
+<% } else if (f.type === 'icon') { %><fieldset class="full"><legend><%= f.label %></legend><div class="icons"><% for (const o of f.options) { %><label title="<%= o %>"><input type="radio" name="<%= f.k %>" value="<%= o %>"<%= (v || f.options[0]) === o ? ' checked' : '' %> aria-label="<%= o.replace(/-/g, ' ') %>"><%- icon(o, 22) %></label><% } %></div></fieldset>
+<% } else if (f.type === 'image' || f.type === 'file') { %><div class="field"><label><span><%= f.label %></span><input type="file" name="<%= f.k %>" accept="<%= f.type === 'image' ? 'image/png,image/jpeg,image/webp,image/gif' : 'application/pdf' %>"></label><% if (v) { %><% if (f.type === 'image') { %><img src="<%= v %>" alt="Current image" class="thumb"><% } else { %><small>A PDF is attached. Choose a file to replace it.</small><% } %><label class="check"><input type="checkbox" name="drop_<%= f.k %>" value="1">Remove the current file</label><% } %></div>
+<% } else { %><label<%= wide ? ' class=full' : '' %>><span><%= f.label %><%= f.req ? ' *' : '' %></span>
+<% if (f.type === 'markdown') { %><textarea name="<%= f.k %>" rows="8"<%= f.req ? ' required' : '' %>><%= v || '' %></textarea><small>Formatting: ## heading, **bold**, - list, [text](https://link), and tables with |.</small>
+<% } else if (f.type === 'textarea' || f.type === 'lines') { %><textarea name="<%= f.k %>" rows="4"><%= Array.isArray(v) ? v.join('\n') : v || '' %></textarea>
+<% } else if (f.type === 'select') { %><select name="<%= f.k %>"><% for (const [k, l] of Object.entries(f.options)) { %><option value="<%= k %>"<%= v === k ? ' selected' : '' %>><%= l %></option><% } %></select>
+<% } else if (f.type === 'ref') { %><select name="<%= f.k %>"<%= f.req ? ' required' : '' %>><option value=""><%= f.none || 'Choose' %></option><% for (const o of refs[f.model]) { %><option value="<%= o._id %>"<%= String(v || '') === String(o._id) ? ' selected' : '' %>><%= o.name %></option><% } %></select><% if (!refs[f.model].length && f.req) { %><small>Add a category first.</small><% } %>
+<% } else if (f.type === 'datetime') { %><input type="datetime-local" name="<%= f.k %>" value="<%= v ? toInput(v) : f.k === 'date' ? toInput(new Date()) : '' %>"<%= f.req ? ' required' : '' %>>
+<% } else { %><input name="<%= f.k %>" type="<%= f.type === 'number' ? 'number' : 'text' %>"<% if (f.type === 'number') { %> step="any"<% if (f.min != null) { %> min="<%= f.min %>"<% } %><% } %> value="<%= v ?? '' %>"<%= f.req ? ' required' : '' %>><% } %>
+<% if (f.help) { %><small><%= f.help %></small><% } %></label><% } %><% } %>
+<div class="row full"><button class="btn">Save <%= m.one %></button><a class="btn ghost" href="/admin/content/<%= m.key %>">Cancel</a></div></form>
+<%- include('../partials/bottom') %>

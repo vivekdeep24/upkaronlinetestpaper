@@ -1,23 +1,11 @@
 <%- include('partials/top') %>
-<div class="head"><div><h1><%= series.title %></h1><% if (series.description) { %><p class="lead"><%= series.description %></p><% } %></div>
-<a class="btn ghost" href="/series/<%= series.slug %>/ranking">Overall ranking</a></div>
+<p class="crumb"><% if (series.examRef) { %><a href="/exams/<%= series.examRef.slug %>"><%= series.examRef.name %></a><% } else { %><a href="/test-series">Test series</a><% } %></p>
+<div class="head"><div><h1><%= series.title %></h1><% if (series.description) { %><p class="lead"><%= series.description %></p><% } %>
+<ul class="mini big"><li><%- icon('file-text', 18) %><%= papers.length %> tests</li><li><%- icon('list-checks', 18) %><%= papers.reduce((n, p) => n + count(p), 0) %> questions</li><li><%- icon('gift', 18) %><%= papers.filter((p) => p.free).length %> free</li></ul></div><a class="btn ghost" href="/series/<%= series.slug %>/ranking"><%- icon('trophy', 18) %>Overall ranking</a></div>
 <% for (const e of pending) { %><p class="notice">We are checking your payment for <%= e.planName %>. The papers open once it is confirmed.</p><% } %>
-<% series.phases.forEach((ph, i) => { const list = papers.filter((p) => p.phase === i); if (!list.length) return; %>
-<section class="phase"><h2><%= ph %><% if (user && phases.has(i)) { %> <span class="pill ok">Open to you</span><% } %></h2>
-<div class="papers"><% for (const p of list) { const done = p.attempts.filter((a) => a.status === 'done'), run = p.attempts.find((a) => a.status === 'running'); %>
-  <article class="paper-row">
-    <div><h3><%= p.title %><% if (p.free) { %> <span class="pill ok">Free</span><% } %></h3>
-      <p class="muted"><%= count(p) %> questions, <%= n2(total(p)) %> marks, <%= p.durationMin %> minutes</p>
-      <% if (p.window === 'soon') { %><p class="muted">Opens <%= date(p.startsAt) %></p><% } else if (p.endsAt) { %><p class="muted"><%= p.window === 'closed' ? 'Closed' : 'Closes' %> <%= date(p.endsAt) %></p><% } %></div>
-    <div class="row">
-      <% if (done.length) { const a = done[0]; %><a href="/attempts/<%= a._id %>/result"><b><%= n2(a.score) %></b> of <%= n2(a.maxScore) %></a><% } %>
-      <% if (run) { %><a class="btn" href="/attempts/<%= run._id %>">Continue</a>
-      <% } else if (!p.allowed) { %><a class="btn ghost" href="<%= plans.length ? '#plans' : `/papers/${p._id}` %>">Enrol to open</a>
-      <% } else if (p.window === 'open' && done.length < p.attemptsAllowed) { %><a class="btn" href="/papers/<%= p._id %>"><%= done.length ? 'Try again' : 'Open paper' %></a>
-      <% } else { %><a class="btn ghost" href="/papers/<%= p._id %>">Details</a><% } %>
-    </div>
-  </article><% } %></div></section>
-<% }) %>
-<% if (!papers.length) { %><p class="empty">Papers for this series will appear here when they are published.</p><% } %>
-<% if (plans.length) { %><h2 id="plans">Plans</h2><%- include('partials/plans', { plans, series }) %><% } %>
+<div class="split-page"><div>
+<% series.phases.forEach((ph, i) => { const list = papers.filter((p) => p.phase === i); if (!list.length) return; %><section class="phase"><h2><%= ph %><% if (pass || phases.has(i)) { %> <span class="pill ok">Open to you</span><% } %></h2><div class="prows"><% for (const p of list) { %><%- include('partials/pcard', { p, noExam: true }) %><% } %></div></section><% }) %>
+<% if (!papers.length) { %><p class="empty">Papers for this series will appear here when they are published.</p><% } %></div>
+<% if (!pass && (passFrom || plans.length)) { %><aside class="buybox" id="plans"><% if (passFrom && on.some((m) => m.key === 'pass')) { %><div class="buy-pass"><h2>Open every test</h2><p>A pass covers this series and all others on the site.</p><a class="btn gold" href="/pass">Pass from <%= rupees(passFrom.price) %></a></div><% } %>
+<% if (plans.length) { %><h2>Only this series</h2><% for (const p of plans) { %><div class="buy-plan"><div><b><%= p.name %></b><span class="muted"><%= p.phases.map((i) => series.phases[i]).filter(Boolean).join(', ') %></span></div><a class="btn small<%= p.best ? '' : ' ghost' %>" href="/buy/plan/<%= p._id %>"><%= p.price > 0 ? rupees(p.price) : 'Free' %></a></div><% } %><% } %></aside><% } %></div>
 <%- include('partials/bottom') %>

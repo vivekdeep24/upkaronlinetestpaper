@@ -1,33 +1,49 @@
-<!doctype html>
+<%
+const adm = path.startsWith('/admin') && isStaff(user), has = (k) => on.some((m) => m.key === k);
+const mainNav = on.filter((m) => ['series', 'live', 'pyq', 'practice', 'pass'].includes(m.key)), moreNav = on.filter((m) => ['quiz', 'notes', 'articles', 'classes', 'books', 'doubts'].includes(m.key));
+%><!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title><%= title %><%= title === site.siteName ? '' : ` | ${site.siteName}` %></title>
-<link rel="icon" href="/static/icon.svg" type="image/svg+xml">
-<% for (const w of [400, 600, 700]) { %><link rel="stylesheet" href="/vendor/latin/latin-<%= w %>.css"><link rel="stylesheet" href="/vendor/deva/devanagari-<%= w %>.css">
-<% } %><link rel="stylesheet" href="/vendor/katex/katex.min.css">
-<link rel="stylesheet" href="/static/app.css">
-<script src="/vendor/katex/katex.min.js" defer></script>
-<script src="/vendor/katex/contrib/auto-render.min.js" defer></script>
+<%- include('head') %>
 <script src="/static/app.js" defer></script>
 </head>
-<body class="lang-hi">
+<body class="lang-hi<%= adm ? ' admin' : '' %>">
 <a class="skip" href="#main">Skip to content</a>
+<% if (adm) { %><%- include('admin-shell') %>
+<% } else { %>
+<% if (bar) { %><div class="offer" data-offer="<%= bar._id %>" hidden><div class="wrap"><p><%= bar.title %></p><% if (bar.link) { %><a class="btn small gold" href="<%= bar.link %>"><%= bar.linkText || 'See details' %></a><% } %><button class="icon-btn" data-offer-close aria-label="Close this message"><%- icon('x') %></button></div></div><% } %>
 <header class="bar"><div class="wrap bar-in">
+  <button class="icon-btn only-m" data-toggle="drawer" aria-controls="drawer" aria-expanded="false" aria-label="Open menu"><%- icon('menu', 24) %></button>
   <a class="brand" href="/"><% if (site.logo) { %><img src="<%= site.logo %>" alt="<%= site.siteName %>"><% } else { %><%= site.siteName %><% } %></a>
-  <nav aria-label="Main">
-    <% if (user) { %>
-      <% if (user.role === 'admin') { %><a href="/admin">Admin</a><% } %>
-      <a href="/dashboard">My tests</a><a href="/account">Account</a>
-      <form method="post" action="/logout"><button class="link">Log out</button></form>
-    <% } else { %><a href="/login">Log in</a><a class="btn small" href="/register">Create account</a><% } %>
+  <nav class="nav" aria-label="Main">
+    <% if (menu.length) { %><div class="has-pop"><button data-toggle="mega" aria-controls="mega" aria-expanded="false">Exams <%- icon('chevron-down', 16) %></button></div><% } %>
+    <% for (const m of mainNav) { %><a href="<%= m.href %>"<% if (path.startsWith(m.href)) { %> aria-current="page"<% } %>><%= m.label %></a><% } %>
+    <% if (moreNav.length) { %><div class="has-pop"><button data-toggle="more" aria-controls="more" aria-expanded="false">More <%- icon('chevron-down', 16) %></button>
+      <div class="pop-menu" id="more" hidden><% for (const m of moreNav) { %><a href="<%= m.href %>"><%- icon(m.icon) %><%= m.label %></a><% } %></div></div><% } %>
   </nav>
-</div></header>
-<% if (path.startsWith('/admin') && user?.role === 'admin') { %>
-<nav class="subnav" aria-label="Admin"><div class="wrap">
-  <% for (const [href, label] of [['/admin', 'Overview'], ['/admin/series', 'Sets of papers'], ['/admin/questions', 'Question bank'], ['/admin/enrolments', 'Enrolments'], ['/admin/students', 'Students'], ['/admin/settings', 'Settings']]) { const on = href === '/admin' ? path === '/admin' || path === '/admin/' : path.startsWith(href) || (href === '/admin/series' && path.startsWith('/admin/papers')); %>
-  <a href="<%= href %>"<% if (on) { %> aria-current="page"<% } %>><%= label %></a><% } %>
-</div></nav><% } %>
-<main id="main" class="<%= locals.wide ? '' : 'wrap page' %>">
-<% if (notice) { %><p class="notice<%= locals.wide ? ' wrap' : '' %>" role="status"><%= notice %></p><% } %>
+  <form class="find" action="/search" role="search"><input name="q" type="search" placeholder="Search" aria-label="Search exams and tests" value="<%= path === '/search' ? locals.q || '' : '' %>"><button class="icon-btn" aria-label="Search"><%- icon('search') %></button></form>
+  <div class="me">
+  <% if (user) { %>
+    <a class="icon-btn bell<%= locals.unread ? ' new' : '' %>" href="/inbox" aria-label="Notifications<%= locals.unread ? ', new' : '' %>"><%- icon('bell', 22) %></a>
+    <div class="has-pop"><button class="avatar" data-toggle="account" aria-controls="account" aria-expanded="false" aria-label="Your account"><%= user.name.slice(0, 1).toUpperCase() %></button>
+      <div class="pop-menu right" id="account" hidden><p><b><%= user.name %></b><span class="muted"><%= user.email %></span></p><% if (isStaff(user)) { %><a href="/admin"><%- icon('settings') %>Admin</a><% } %><a href="/dashboard"><%- icon('house') %>Home</a><a href="/my-tests"><%- icon('clipboard-list') %>My tests</a><a href="/progress"><%- icon('chart-line') %>My progress</a><a href="/orders"><%- icon('shopping-bag') %>My orders</a><a href="/account"><%- icon('user') %>Account</a>
+      <form method="post" action="/logout"><button><%- icon('log-out') %>Log out</button></form></div></div>
+  <% } else { %><a class="login" href="/login">Log in</a><a class="btn" href="/register">Get started</a><% } %>
+  </div>
+</div>
+<% if (menu.length) { %><div class="mega" id="mega" hidden><div class="wrap mega-in">
+  <div class="mega-cats" role="tablist" aria-label="Exam categories" aria-orientation="vertical"><% menu.forEach((c, i) => { %><button role="tab" id="mt-<%= c.slug %>" aria-controls="mp-<%= c.slug %>" aria-selected="<%= i === 0 %>" data-tab="mega"<%= i ? ' tabindex=-1' : '' %>><%- icon(c.icon) %><span><%= c.name %></span><%- icon('chevron-right', 16) %></button><% }) %></div>
+  <div class="mega-panels"><% menu.forEach((c, i) => { %><div role="tabpanel" id="mp-<%= c.slug %>" aria-labelledby="mt-<%= c.slug %>" data-panel="mega"<%= i ? ' hidden' : '' %>><div class="tiles"><% for (const e of c.exams) { %><%- include('exam-tile', { e }) %><% } %></div></div><% }) %><p class="mega-all"><a href="/exams">See all exams</a></p></div>
+</div></div><% } %>
+</header>
+<div class="drawer" id="drawer" hidden><div class="drawer-in">
+  <form class="find" action="/search" role="search"><input name="q" type="search" placeholder="Search" aria-label="Search"><button class="icon-btn" aria-label="Search"><%- icon('search') %></button></form>
+  <a href="/exams"><%- icon('graduation-cap') %>Exams</a><% for (const m of on) { %><a href="<%= m.href %>"><%- icon(m.icon) %><%= m.label %></a><% } %>
+  <% if (!user) { %><a href="/login"><%- icon('user') %>Log in</a><% } %></div></div>
+<% if (locals.side && user) { %><div class="wrap shell"><aside class="side" aria-label="My account"><% for (const [h, l, i, k] of [['/dashboard', 'Home', 'house'], ['/my-tests', 'My tests', 'clipboard-list'], ['/progress', 'My progress', 'chart-line'], ['/saved', 'Saved questions', 'bookmark'], ['/doubts', 'My doubts', 'message-circle-question', 'doubts'], ['/orders', 'My orders', 'shopping-bag'], ['/inbox', 'Notifications', 'bell'], ['/account', 'Account', 'user']]) { if (k && !has(k)) continue; %><a href="<%= h %>"<% if (path.startsWith(h)) { %> aria-current="page"<% } %>><%- icon(i) %><%= l %></a><% } %></aside><% } %>
+<main id="main" class="<%= locals.wide ? '' : locals.side && user ? 'page' : 'wrap page' %>">
+<% } %>
+<% if (notice) { %><p class="notice good<%= locals.wide ? ' wrap' : '' %>" role="status"><%- icon('check', 18) %><%= notice %></p><% } %>

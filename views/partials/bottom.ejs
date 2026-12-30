@@ -1,7 +1,11 @@
-</main>
-<footer class="foot"><div class="wrap">
-  <span><%= site.siteName %></span>
-  <% if (site.phone) { %><a href="tel:<%= site.phone.replace(/[^\d+]/g, '') %>"><%= site.phone %></a><% } %>
-  <% if (site.email) { %><a href="mailto:<%= site.email %>"><%= site.email %></a><% } %>
+<% if (path.startsWith('/admin') && isStaff(user)) { %></main></div></div>
+<% } else { %></main><% if (locals.side && user) { %></div><% } %>
+<footer class="foot"><div class="wrap foot-in">
+  <div><b class="brand"><%= site.siteName %></b><% if (site.address) { %><p class="pre"><%= site.address %></p><% } %>
+    <% if (site.phone) { %><p><a href="tel:<%= site.phone.replace(/[^\d+]/g, '') %>"><%= site.phone %></a></p><% } %><% if (site.email) { %><p><a href="mailto:<%= site.email %>"><%= site.email %></a></p><% } %></div>
+  <div><h2>Tests</h2><a href="/exams">All exams</a><% for (const m of on.slice(0, 6)) { %><a href="<%= m.href %>"><%= m.label %></a><% } %></div>
+  <% const pop = exams.filter((e) => e.popular).slice(0, 7); if (pop.length) { %><div><h2>Popular exams</h2><% for (const e of pop) { %><a href="/exams/<%= e.slug %>"><%= e.name %></a><% } %></div><% } %>
+  <% const soc = [['Facebook', site.facebook], ['Instagram', site.instagram], ['YouTube', site.youtube], ['Telegram', site.telegram]].filter((x) => x[1]); if (pages_.length || soc.length) { %><div><h2>About</h2><% for (const p of pages_) { %><a href="/pages/<%= p.slug %>"><%= p.title %></a><% } %><% for (const [l, h] of soc) { %><a href="<%= h %>" rel="noopener"><%= l %></a><% } %></div><% } %>
 </div></footer>
-</body></html>
+<% if (site.whatsapp) { %><a class="wa" href="https://wa.me/<%= site.whatsapp %>" rel="noopener" aria-label="Chat with us on WhatsApp"><%- icon('message-circle', 26) %></a><% } %>
+<% } %></body></html>

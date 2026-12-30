@@ -1,0 +1,4 @@
+<%- include('partials/top') %>
+<h1>Current affairs and updates</h1><div class="filters"><a href="/current-affairs"<%= type ? '' : ' aria-current=page' %>>All</a><% for (const [k, l] of Object.entries(ARTICLES)) { %><a href="/current-affairs?type=<%= k %>"<%= type === k ? ' aria-current=page' : '' %>><%= l %></a><% } %></div>
+<% if (!list.length) { %><p class="empty">Nothing has been published here yet.</p><% } %><div class="arows"><% for (const a of list) { %><%- include('partials/article-row', { a }) %><% } %></div>
+<%- include('partials/pager') %><%- include('partials/bottom') %>

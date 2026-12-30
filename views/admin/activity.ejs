@@ -1,0 +1,4 @@
+<%- include('../partials/top') %>
+<h1>Activity</h1><p class="muted">What staff changed in the last 180 days.</p>
+<% if (!list.length) { %><p class="empty">Changes will be listed here.</p><% } else { %><div class="scroll card flush"><table><thead><tr><th>When</th><th>Who</th><th>What</th><th></th></tr></thead><tbody><% for (const l of list) { %><tr><td><%= date(l.createdAt) %></td><td><%= l.user?.name || 'Former staff' %></td><td><%= l.text %></td><td><a href="<%= l.url %>">Open</a></td></tr><% } %></tbody></table></div><% } %>
+<%- include('../partials/pager') %><%- include('../partials/bottom') %>

@@ -1,0 +1,5 @@
+<%- include('partials/top') %>
+<h1><%= kind === 'error' ? 'Report a mistake' : 'My doubts' %></h1>
+<form method="post" action="/doubts" class="form card"><% if (q) { %><input type="hidden" name="question" value="<%= q._id %>"><div class="quote math"><%- bi(q.text) %></div><% } %><input type="hidden" name="kind" value="<%= kind %>"><label><%= kind === 'error' ? 'What is wrong with this question?' : q ? 'What do you want explained?' : 'Ask a doubt' %><textarea name="text" rows="4" required minlength="5" maxlength="3000"></textarea></label><button class="btn"><%= kind === 'error' ? 'Send report' : 'Send doubt' %></button></form>
+<% for (const d of list) { %><article class="doubt"><p class="muted"><%= date(d.createdAt) %><%= d.kind === 'error' ? ', reported mistake' : '' %></p><% if (d.question) { %><div class="quote clip"><%- bi(d.question.text) %></div><% } %><p class="pre"><%= d.text %></p><% if (d.reply) { %><div class="reply"><b>Reply</b><p class="pre"><%= d.reply %></p></div><% } else { %><span class="pill warn">Waiting for a reply</span><% } %></article><% } %>
+<%- include('partials/bottom') %>

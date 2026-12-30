@@ -1,10 +1,10 @@
 <%- include('../partials/top') %>
 <h1>Settings</h1>
-<form method="post" enctype="multipart/form-data" class="form narrow">
-<label>Site name<input name="siteName" required value="<%= site.siteName %>"></label>
-<label>Logo<input type="file" name="logo" accept="image/png,image/jpeg,image/webp"></label><% if (site.logo) { %><img src="<%= site.logo %>" alt="Current logo" height="48"><label class="check"><input type="checkbox" name="dropLogo" value="1">Remove the logo</label><% } %>
-<label>Home page heading<textarea name="heroTitle" rows="2"><%= site.heroTitle %></textarea></label><label>Home page text<textarea name="heroText" rows="3"><%= site.heroText %></textarea></label>
-<label>Support phone<input name="phone" value="<%= site.phone %>"></label><label>Support email<input name="email" type="email" value="<%= site.email %>"></label>
-<label>Payment instructions<textarea name="payNote" rows="4"><%= site.payNote %></textarea><small>Shown when a student enrols in a paid plan. Put your UPI ID or bank details here.</small></label>
-<button class="btn">Save settings</button></form>
+<form method="post" enctype="multipart/form-data" class="form">
+<fieldset class="card grid2"><legend>Site</legend><label>Site name<input name="siteName" required value="<%= site.siteName %>"></label><div class="field"><label>Logo<input type="file" name="logo" accept="image/png,image/jpeg,image/webp"></label><% if (site.logo) { %><img src="<%= site.logo %>" alt="Current logo" class="thumb"><label class="check"><input type="checkbox" name="dropLogo" value="1">Remove the logo</label><% } %></div>
+<label class="full">Home page heading<textarea name="heroTitle" rows="2"><%= site.heroTitle %></textarea></label><label class="full">Home page text<textarea name="heroText" rows="2"><%= site.heroText %></textarea></label></fieldset>
+<fieldset class="card"><legend>Modules shown to students</legend><p class="muted">Untick a module to hide it. Its content is kept.</p><div class="checks"><% for (const m of MODULES) { %><label class="check"><input type="checkbox" name="modules" value="<%= m.key %>"<%= site.hidden.includes(m.key) ? '' : ' checked' %>><%- icon(m.icon, 18) %><%= m.label %></label><% } %></div></fieldset>
+<fieldset class="card"><legend>Payments</legend><label>Payment instructions<textarea name="payNote" rows="4"><%= site.payNote %></textarea><small>Shown when a student buys a pass or plan. Put your UPI ID or bank details here.</small></label></fieldset>
+<fieldset class="card grid2"><legend>Contact and social links</legend><label>Phone<input name="phone" value="<%= site.phone %>"></label><label>Email<input name="email" type="email" value="<%= site.email %>"></label><label>WhatsApp number<input name="whatsapp" value="<%= site.whatsapp %>" placeholder="919876543210"><small>With the country code. Shows a chat button on every page.</small></label><label>Address<textarea name="address" rows="2"><%= site.address %></textarea></label><% for (const [k, l] of [['facebook', 'Facebook'], ['instagram', 'Instagram'], ['youtube', 'YouTube'], ['telegram', 'Telegram']]) { %><label><%= l %> link<input name="<%= k %>" value="<%= site[k] %>" placeholder="https://"></label><% } %></fieldset>
+<button class="btn big">Save settings</button></form>
 <%- include('../partials/bottom') %>

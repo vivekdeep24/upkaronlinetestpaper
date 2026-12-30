@@ -1,0 +1,7 @@
+<%- include('partials/top') %>
+<div class="narrow"><h1><%= x.name %></h1><p class="muted"><%= kind === 'pass' ? `Opens everything on the site for ${x.days} days.` : `${x.series.title}: ${x.phases.map((i) => x.series.phases[i]).filter(Boolean).join(', ')}. Valid for ${x.validityDays} days.` %></p>
+<dl class="bill"><div><dt>Price</dt><dd><%= rupees(x.price) %></dd></div><% if (deal.discount) { %><div><dt>Coupon <%= deal.coupon %></dt><dd>−<%= rupees(deal.discount) %></dd></div><% } %><div class="sum"><dt>To pay</dt><dd><%= rupees(deal.price) %></dd></div></dl>
+<% if (x.price > 0) { %><form method="get" class="form inline"><label>Coupon code<input name="coupon" value="<%= typed %>" autocomplete="off"></label><button class="btn ghost">Apply</button></form><% if (error) { %><p class="alert" role="alert"><%= error %></p><% } %><% } %>
+<form method="post" class="form"><input type="hidden" name="coupon" value="<%= deal.coupon %>">
+<% if (deal.price > 0) { %><h2>Pay <%= rupees(deal.price) %></h2><p class="pre"><%= site.payNote %></p><label>Transaction reference<input name="reference" required minlength="4" maxlength="100" autocomplete="off"></label><button class="btn big">Send order</button><% } else { %><button class="btn big">Open now for free</button><% } %></form></div>
+<%- include('partials/bottom') %>

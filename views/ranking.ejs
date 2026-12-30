@@ -4,7 +4,7 @@
 <p class="muted"><%= paper ? 'First attempts only. When scores are equal, the faster paper ranks higher.' : 'Total of first attempts across all papers in this series.' %></p>
 <% if (mine) { %><p class="notice">You are ranked <b><%= mine.rank %></b> of <%= mine.total %>, with <%= n2(mine.score) %> marks.</p><% } %>
 <% if (!rows.length) { %><p class="empty">Nobody has finished <%= paper ? 'this paper' : 'a paper in this series' %> yet.</p><% } else { %>
-<div class="scroll"><table class="rank"><thead><tr><th class="num">Rank</th><th>Name</th><th class="num">Score</th><% if (paper) { %><th class="num">Correct</th><th class="num">Wrong</th><% } else { %><th class="num">Papers</th><% } %><th class="num">Time</th></tr></thead><tbody>
+<div class="scroll card flush"><table class="rank"><thead><tr><th class="num">Rank</th><th>Name</th><th class="num">Score</th><% if (paper) { %><th class="num">Correct</th><th class="num">Wrong</th><% } else { %><th class="num">Papers</th><% } %><th class="num">Time</th></tr></thead><tbody>
 <% for (const r of rows) { %><tr<% if (String(r.user?._id) === String(user._id)) { %> class="me"<% } %>><td class="num"><b><%= r.rank %></b></td><td><%= r.user?.name || 'Former student' %><%= String(r.user?._id) === String(user._id) ? ' (you)' : '' %></td><td class="num"><%= n2(r.score) %> of <%= n2(r.maxScore) %></td><% if (paper) { %><td class="num"><%= r.correct %></td><td class="num"><%= r.wrong %></td><% } else { %><td class="num"><%= r.papers %></td><% } %><td class="num"><%= dur(r.timeTaken) %></td></tr><% } %></tbody></table></div>
 <% if (rows.length === 100) { %><p class="muted">Showing the top 100.</p><% } %><% } %>
 <%- include('partials/bottom') %>

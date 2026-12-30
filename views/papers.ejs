@@ -1,0 +1,6 @@
+<%- include('partials/top') %>
+<h1><%= d.title %></h1><p class="lead"><%= d.lead %></p>
+<% if (choices.length) { %><div class="filters"><a href="<%= d.path %>"<%= exam ? '' : ' aria-current=page' %>>All exams</a><% for (const e of choices) { %><a href="<%= d.path %>?exam=<%= e.slug %>"<%= exam?.slug === e.slug ? ' aria-current=page' : '' %>><%= e.name %></a><% } %></div><% } %>
+<% if (!groups.length) { %><p class="empty"><%= d.empty %></p><% } %>
+<% for (const [name, list] of groups) { %><section><% if (name) { %><h2><%= name %></h2><% } %><div class="prows"><% for (const p of list) { %><%- include('partials/pcard', { p }) %><% } %></div></section><% } %>
+<%- include('partials/pager') %><%- include('partials/bottom') %>

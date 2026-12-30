@@ -1,0 +1,7 @@
+<%- include('partials/top') %>
+<h1>My progress</h1>
+<% if (!done.length) { %><p class="empty">Your progress appears after your first test. <a href="/test-series">Find a test</a>.</p><% } else { %>
+<section class="card"><h2>Score in your latest tests</h2><p class="muted">Percent of the full marks, oldest first.</p><%- include('partials/bars', { rows: done.map((a) => { const v = Math.round((a.score / a.maxScore) * 100); return { v: Math.max(0, v), label: day(a.submittedAt).replace(/ \d{4}$/, ''), tip: `${a.paper.title}: ${v}%` }; }), max: 100, unit: '%' }) %></section>
+<h2>Strength by topic</h2><p class="muted">From your last 100 tests. Practise the topics with low accuracy first.</p>
+<div class="scroll card flush"><table><thead><tr><th>Topic</th><th class="num">Questions</th><th class="num">Correct</th><th class="num">Wrong</th><th>Accuracy</th></tr></thead><tbody><% for (const t of topics) { %><tr><td><b><%= t.name %></b><br><span class="muted"><%= t.subject %></span></td><td class="num"><%= t.n %></td><td class="num"><%= t.right %></td><td class="num"><%= t.wrong %></td><td class="acc"><% if (t.acc == null) { %><span class="muted">Not tried</span><% } else { %><span class="meter" aria-hidden="true"><i style="width:<%= t.acc %>%"></i></span><%= t.acc %>%<% } %></td></tr><% } %></tbody></table></div><% } %>
+<%- include('partials/bottom') %>

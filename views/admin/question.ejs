@@ -2,11 +2,12 @@
 <p class="crumb"><a href="<%= back.paper ? `/admin/papers/${back.paper}` : '/admin/questions' %>">Back</a></p>
 <h1><%= title %></h1>
 <% if (usedIn.length) { %><p class="muted">Used in <%= usedIn.map((p) => p.title).join(', ') %>. If you change the answer, finished results are marked again.</p><% } %>
-<form method="post" action="/admin/questions<%= q._id ? `/${q._id}` : '' %>" enctype="multipart/form-data" class="form" id="qform">
+<form method="post" action="/admin/questions<%= q._id ? `/${q._id}` : '' %>" enctype="multipart/form-data" class="form card" id="qform">
 <input type="hidden" name="paper" value="<%= back.paper %>"><input type="hidden" name="section" value="<%= back.section %>">
 <div class="grid"><label>Type<select name="type" id="qtype"><option value="single">One correct option</option><option value="multi"<%= q.type === 'multi' ? ' selected' : '' %>>Several correct options</option><option value="numeric"<%= q.type === 'numeric' ? ' selected' : '' %>>Number typed by the student</option></select></label>
 <label>Subject<input name="subject" list="subjects" required value="<%= q.subject %>"></label><label>Topic<input name="topic" list="topics" value="<%= q.topic %>"></label>
 <label>Difficulty<select name="difficulty"><% for (const d of ['easy', 'medium', 'hard']) { %><option<%= q.difficulty === d ? ' selected' : '' %>><%= d %></option><% } %></select></label></div>
+<% if (!back.paper) { %><label class="check"><input type="checkbox" name="practice" value="1"<%= q.practice ? ' checked' : '' %>>Open for topic practice. Students see its answer there, so it cannot be used in a paper.</label><% } %>
 <p class="muted">Fill English, Hindi or both. For maths, write LaTeX between \( and \), such as \(x^2\).</p>
 <details<%= q.passage?.en || q.passage?.hi ? ' open' : '' %>><summary>Passage or shared information</summary><div class="two"><label>English<textarea name="passage_en" rows="5"><%= q.passage?.en %></textarea></label><label>हिन्दी<textarea name="passage_hi" rows="5" lang="hi"><%= q.passage?.hi %></textarea></label></div></details>
 <div class="two"><label>Question in English<textarea name="text_en" rows="4"><%= q.text?.en %></textarea></label><label>प्रश्न हिन्दी में<textarea name="text_hi" rows="4" lang="hi"><%= q.text?.hi %></textarea></label></div>

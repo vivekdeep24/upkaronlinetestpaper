@@ -2,7 +2,9 @@ const path = require('path');
 const express = require('express');
 const util = require('./util');
 const { Setting } = require('./db');
-const { loadUser, sameOrigin, needAdmin } = require('./auth');
+const siteData = require('./site');
+const { Doubt } = require('./db');
+const { loadUser, sameOrigin, needAdmin, can, isStaff } = require('./auth');
 
 const root = path.join(__dirname, '..');
 const mod = (p) => path.join(root, 'node_modules', p);
@@ -13,7 +15,7 @@ function createApp() {
   app.set('trust proxy', Number(process.env.TRUST_PROXY) || 0);
   app.set('view engine', 'ejs');
   app.set('views', path.join(root, 'views'));
-  Object.assign(app.locals, util, { path: '' });
+  Object.assign(app.locals, util, { path: '', can, isStaff, adminModules: require('./modules') });
 
   app.use((req, res, next) => {
     res.set({
@@ -27,8 +29,7 @@ function createApp() {
   app.use('/static', express.static(path.join(root, 'public'), { maxAge: '1h' }));
   app.use('/uploads', express.static(path.join(root, 'uploads'), { ...cache, index: false }));
   app.use('/vendor/katex', express.static(mod('katex/dist'), cache));
-  app.use('/vendor/deva', express.static(mod('@fontsource/noto-sans-devanagari'), cache));
-  app.use('/vendor/latin', express.static(mod('@fontsource/noto-sans'), cache));
+  app.use('/vendor/mukta', express.static(mod('@fontsource/mukta'), cache));
 
   app.use(sameOrigin);
   app.use(express.urlencoded({ extended: true, limit: '2mb', parameterLimit: 5000 }));
@@ -36,12 +37,17 @@ function createApp() {
   app.use(loadUser);
   app.use(async (req, res, next) => {
     res.set('Cache-Control', 'no-store');
-    res.locals.site = (await Setting.findById('site').lean()) || new Setting({ _id: 'site' }).toObject();
+    Object.assign(res.locals, await siteData.load());
+    if (req.user && req.method === 'GET') {
+      const seen = req.user.seenAt || new Date(0);
+      res.locals.unread = res.locals.inbox.some((n) => n.createdAt > seen) || !!(await Doubt.exists({ user: req.user._id, status: 'answered', repliedAt: { $gt: seen } }));
+    }
     res.locals.path = req.path;
     res.locals.notice = util.str(req.query.ok, 300);
     next();
   });
   app.use('/', require('./routes/student'));
+  app.use('/', require('./routes/learn'));
   app.use('/admin', needAdmin, require('./routes/admin'));
   app.use((req, res, next) => next(new util.HttpError(404, 'That page does not exist.')));
 
@@ -56,6 +62,8 @@ function createApp() {
     res.status(status);
     if (req.is('json') || (req.get('accept') || '').startsWith('application/json')) return res.json({ error: message });
     res.locals.site ||= new Setting({ _id: 'site' }).toObject();
+    for (const k of ['menu', 'exams', 'inbox', 'on', 'pages_']) res.locals[k] ||= [];
+    res.locals.bar ||= null;
     res.locals.user ||= null;
     res.locals.notice ||= '';
     res.render('error', { title: status === 404 ? 'Page not found' : 'This did not work', status, message });

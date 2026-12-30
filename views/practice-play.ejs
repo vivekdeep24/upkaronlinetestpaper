@@ -1,0 +1,6 @@
+<%- include('partials/top') %>
+<p class="crumb"><a href="/practice">Practice</a></p>
+<div class="head"><h1><%= f.topic || f.subject %></h1><%- include('partials/lang') %></div>
+<div class="play card"><p class="muted" id="count"></p><div class="dots" id="dots" aria-hidden="true"></div><div id="box"></div><div id="after" aria-live="polite"></div><div class="row"><button class="btn" id="check" disabled>Check answer</button><button class="btn" id="go" hidden>Next question</button></div></div>
+<script type="application/json" id="pdata"><%- jsonScript(data) %></script><script src="/static/practice.js" defer></script>
+<%- include('partials/bottom') %>

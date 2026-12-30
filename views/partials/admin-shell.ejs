@@ -1,0 +1,23 @@
+<%
+const groups = [
+  ['', [['/admin', 'Dashboard', 'layout-dashboard', 'overview'], ['/admin/reports', 'Reports', 'chart-column', 'admin']]],
+  ['Exams', adminModules.filter((m) => m.group === 'Exams').map((m) => [`/admin/content/${m.key}`, m.title, m.icon, 'content'])],
+  ['Tests', [['/admin/series', 'Test series', 'layers', 'series'], ['/admin/papers', 'All papers', 'files', 'papers'], ['/admin/papers?kind=live', 'Live tests', 'radio', 'papers'], ['/admin/papers?kind=quiz', 'Quizzes', 'zap', 'papers'], ['/admin/papers?kind=pyq', 'Previous papers', 'history', 'papers'], ['/admin/questions', 'Question bank', 'list-checks', 'questions']]],
+  ['Study material', adminModules.filter((m) => m.group === 'Study material').map((m) => [`/admin/content/${m.key}`, m.title, m.icon, 'content'])],
+  ['Sales', [['/admin/orders', 'Orders', 'shopping-bag', 'orders'], ...adminModules.filter((m) => m.group === 'Sales').map((m) => [`/admin/content/${m.key}`, m.title, m.icon, m.area])]],
+  ['Students', [['/admin/students', 'Students', 'users', 'students'], ['/admin/doubts', 'Doubts and reports', 'message-circle-question', 'doubts']]],
+  ['Website', adminModules.filter((m) => m.group === 'Website').map((m) => [`/admin/content/${m.key}`, m.title, m.icon, 'content'])],
+  ['System', [['/admin/staff', 'Staff accounts', 'shield', 'admin'], ['/admin/activity', 'Activity', 'scroll-text', 'admin'], ['/admin/settings', 'Settings', 'settings', 'admin']]],
+].map(([g, l]) => [g, l.filter((x) => can(user, x[3]))]).filter((g) => g[1].length);
+const kindQ = locals.kind && path === '/admin/papers' ? `?kind=${kind}` : '', here = path.replace(/\/$/, '') + kindQ;
+const isOn = (h) => here === h || (!h.includes('?') && h !== '/admin' && h !== '/admin/papers' && path.startsWith(`${h}/`)) || (h === '/admin/papers' && /^\/admin\/papers\/./.test(path)) || (h.includes('?') === false && h === '/admin/papers' && here.startsWith('/admin/papers?') && !groups.some((g) => g[1].some((x) => x[0] === here)));
+%>
+<div class="ashell">
+<aside class="aside" id="aside" aria-label="Admin">
+  <a class="abrand" href="/admin"><%= site.siteName %><span>Admin</span></a>
+  <nav><% for (const [g, items] of groups) { %><% if (g) { %><h2><%= g %></h2><% } %><% for (const [h, l, i] of items) { %><a href="<%= h %>"<% if (isOn(h)) { %> aria-current="page"<% } %>><%- icon(i, 18) %><%= l %></a><% } %><% } %></nav>
+</aside>
+<div class="amain"><header class="abar"><button class="icon-btn only-m" data-toggle="aside-m" aria-controls="aside" aria-label="Open admin menu"><%- icon('menu', 24) %></button>
+  <% if (can(user, 'questions')) { %><form class="find" action="/admin/questions"><input name="q" type="search" placeholder="Search questions" aria-label="Search questions"><button class="icon-btn" aria-label="Search"><%- icon('search') %></button></form><% } %>
+  <span class="grow"></span><a href="/" class="btn ghost small">View site</a><span class="who"><b><%= user.name %></b></span><form method="post" action="/logout"><button class="icon-btn" aria-label="Log out"><%- icon('log-out') %></button></form></header>
+<main id="main" class="apage">

@@ -1,13 +1,11 @@
 <%- include('partials/top') %>
-<h1>My tests</h1>
-<h2>My plans</h2>
-<% if (!enrolments.length) { %><p class="empty">You have no plan yet. <a href="/#series">See the test series</a>.</p><% } else { %>
-<div class="papers"><% for (const e of enrolments) { const over = e.expiresAt && e.expiresAt < new Date(); %><article class="paper-row"><div><h3><%= e.planName %></h3><p class="muted"><%= e.series.title %></p></div>
-<div class="row"><% if (e.status === 'active' && !over) { %><span class="muted">Valid until <%= day(e.expiresAt) %></span><a class="btn" href="/series/<%= e.series.slug %>">Open papers</a><% } else { %><span class="pill<%= e.status === 'pending' ? ' warn' : ' bad' %>"><%= over ? 'Expired' : e.status === 'pending' ? 'Checking payment' : 'Not approved' %></span><% } %></div></article><% } %></div><% } %>
-<h2>My attempts</h2>
-<% if (!attempts.length) { %><p class="empty">Papers you take will appear here with their scores.</p><% } else { %>
-<div class="scroll"><table><thead><tr><th>Paper</th><th>Date</th><th class="num">Score</th><th class="num">Correct</th><th class="num">Wrong</th><th></th></tr></thead><tbody>
-<% for (const a of attempts) { %><tr><td><%= a.paper.title %><%= a.no > 1 ? ` (attempt ${a.no})` : '' %></td><td><%= date(a.startedAt) %></td>
-<% if (a.status === 'done') { %><td class="num"><%= n2(a.score) %> of <%= n2(a.maxScore) %></td><td class="num"><%= a.correct %></td><td class="num"><%= a.wrong %></td><td><a href="/attempts/<%= a._id %>/result">See result</a></td>
-<% } else { %><td class="num" colspan="3">In progress</td><td><a href="/attempts/<%= a._id %>">Continue</a></td><% } %></tr><% } %></tbody></table></div><% } %>
+<div class="head"><div><h1>Namaste, <%= user.name.split(' ')[0] %></h1><p class="muted"><% if (goal) { %>Preparing for <a href="/exams/<%= goal.slug %>"><%= goal.name %></a>. <a href="/account">Change</a><% } else { %><a href="/account">Choose the exam you are preparing for</a> to see the right tests here.<% } %></p></div>
+<% if (me.pass) { %><span class="pill ok big">Pass valid until <%= day(me.pass.expiresAt) %></span><% } else if (on.some((m) => m.key === 'pass')) { %><a class="btn gold" href="/pass">Get a pass</a><% } %></div>
+<% for (const a of running) { %><a class="resume" href="/attempts/<%= a._id %>"><%- icon('clock', 22) %><span><b><%= a.paper.title %></b>The timer is running. Time ends <%= date(a.expiresAt) %>.</span><span class="btn small">Continue</span></a><% } %>
+<% if (sum) { %><dl class="stats"><div><dt>Tests taken</dt><dd><%= sum.n %></dd></div><div><dt>Questions answered</dt><dd><%= sum.c + sum.w %></dd></div><div><dt>Accuracy</dt><dd><%= sum.c + sum.w ? `${Math.round((sum.c / (sum.c + sum.w)) * 100)}%` : '–' %></dd></div><div><dt>Time in tests</dt><dd><%= dur(sum.t) %></dd></div></dl><% } %>
+<% if (plans.length) { %><h2>My test series</h2><div class="prows"><% for (const e of plans) { %><a class="nrow" href="/series/<%= e.series.slug %>"><%- icon('layers') %><span><b><%= e.series.title %></b><span class="muted"><%= e.planName %>, valid until <%= day(e.expiresAt) %></span></span><%- icon('chevron-right') %></a><% } %></div><% } %>
+<% if (live.length) { %><div class="head"><h2>Live tests</h2><a href="/live-tests">See all</a></div><div class="prows"><% for (const p of live) { %><%- include('partials/pcard', { p }) %><% } %></div><% } %>
+<% if (series.length) { %><div class="head"><h2><%= goal ? `${goal.name} test series` : 'Test series' %></h2><a href="/test-series">See all</a></div><div class="cards"><% for (const s of series) { %><%- include('partials/series-card', { s }) %><% } %></div><% } %>
+<% if (quizzes.length) { %><div class="head"><h2>Quick quizzes</h2><a href="/quizzes">See all</a></div><div class="prows"><% for (const p of quizzes) { %><%- include('partials/pcard', { p }) %><% } %></div><% } %>
+<% if (done.length) { %><div class="head"><h2>Latest results</h2><a href="/my-tests">See all</a></div><div class="prows"><% for (const a of done) { %><a class="nrow" href="/attempts/<%= a._id %>/result"><%- icon('clipboard-list') %><span><b><%= a.paper.title %></b><span class="muted"><%= date(a.submittedAt) %></span></span><b class="got"><%= n2(a.score) %>/<%= n2(a.maxScore) %></b></a><% } %></div><% } else if (!running.length) { %><p class="empty">Take your first test and your score, rank and weak topics will appear here.</p><% } %>
 <%- include('partials/bottom') %>

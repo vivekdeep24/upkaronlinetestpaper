@@ -1,0 +1,9 @@
+<%- include('partials/top') %>
+<h1>Search</h1><form class="find line" action="/search" role="search"><input name="q" type="search" value="<%= q %>" placeholder="Exam, test or topic" aria-label="Search"><button class="btn">Search</button></form>
+<% const none = !exams.length && !series.length && !papers.length && !notes.length && !articles.length; if (q && none) { %><p class="empty">Nothing matches "<%= q %>". Try a shorter word, or <a href="/exams">see all exams</a>.</p><% } %>
+<% if (q && exams.length) { %><h2>Exams</h2><div class="tiles"><% for (const e of exams) { %><%- include('partials/exam-tile', { e }) %><% } %></div><% } %>
+<% if (series.length) { %><h2>Test series</h2><div class="cards"><% for (const s of series) { %><%- include('partials/series-card', { s }) %><% } %></div><% } %>
+<% if (papers.length) { %><h2>Tests</h2><div class="prows"><% for (const p of papers) { %><%- include('partials/pcard', { p }) %><% } %></div><% } %>
+<% if (notes.length) { %><h2>Notes</h2><div class="prows"><% for (const n of notes) { %><a class="nrow" href="/notes/<%= n._id %>"><%- icon('book-open') %><span><b><%= n.title %></b><span class="muted"><%= n.subject %></span></span></a><% } %></div><% } %>
+<% if (articles.length) { %><h2>Articles</h2><div class="arows"><% for (const a of articles) { %><%- include('partials/article-row', { a, small: true }) %><% } %></div><% } %>
+<%- include('partials/bottom') %>

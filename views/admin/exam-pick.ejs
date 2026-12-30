@@ -1,0 +1,1 @@
+<label>Exam<select name="<%= name %>"><option value="">Not linked</option><% for (const e of exams) { %><option value="<%= e._id %>"<%= String(value || '') === String(e._id) ? ' selected' : '' %>><%= e.name %></option><% } %></select></label>

@@ -1,7 +1,7 @@
 <%- include('../partials/top') %><%- include('facets') %>
 <p class="crumb"><a href="/admin/series/<%= series._id %>"><%= series.title %></a></p>
 <h1>Create papers in bulk</h1>
-<p class="lead">Describe one paper. The same pattern is used for every paper in the set, and no question is repeated within the set. The bank has <%= bank %> questions.</p>
+<p class="lead">Describe one paper. The same pattern is used for every paper in the set, and no question is repeated within the test series. The bank has <%= bank %> questions.</p>
 <form method="post" class="form">
 <fieldset class="card"><legend>Papers</legend><div class="grid">
 <div class="full"><% series.phases.forEach((ph, i) => { %><label class="check"><input type="checkbox" name="phases" value="<%= i %>" checked><%= ph %></label><% }) %></div>

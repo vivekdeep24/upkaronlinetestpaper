@@ -1,9 +1,4 @@
 <%- include('partials/top') %>
-<div class="narrow"><h1>Account</h1>
-<dl class="kv"><dt>Name</dt><dd><%= user.name %></dd><dt>Email</dt><dd><%= user.email %></dd><% if (user.phone) { %><dt>Mobile</dt><dd><%= user.phone %></dd><% } %></dl>
-<h2>Change password</h2>
-<form method="post" action="/account/password" class="form">
-<label>Current password<input name="current" type="password" autocomplete="current-password" required></label>
-<label>New password<input name="password" type="password" autocomplete="new-password" minlength="8" required></label>
-<button class="btn">Change password</button></form></div>
+<h1>Account</h1><div class="two"><section class="card"><h2>Your details</h2><form method="post" action="/account" class="form"><label>Full name<input name="name" required maxlength="80" value="<%= user.name %>"></label><label>Email<input value="<%= user.email %>" disabled></label><label>Mobile number<input name="phone" inputmode="numeric" pattern="[6-9][0-9]{9}" title="10-digit mobile number" value="<%= user.phone || '' %>"></label><%- include('partials/goal', { value: String(user.exam || '') }) %><button class="btn">Save details</button></form></section>
+<section class="card"><h2>Change password</h2><form method="post" action="/account/password" class="form"><label>Current password<input name="current" type="password" autocomplete="current-password" required></label><label>New password<input name="password" type="password" autocomplete="new-password" minlength="8" required></label><button class="btn">Change password</button></form></section></div>
 <%- include('partials/bottom') %>

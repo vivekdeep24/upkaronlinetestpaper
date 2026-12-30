@@ -1,0 +1,6 @@
+<%- include('partials/top') %>
+<h1>Test series</h1>
+<form class="find line" action="/test-series" role="search"><% if (cat) { %><input type="hidden" name="category" value="<%= cat.slug %>"><% } %><input name="q" type="search" value="<%= q %>" placeholder="Search test series" aria-label="Search test series"><button class="btn">Search</button></form>
+<div class="filters"><a href="/test-series"<%= cat ? '' : ' aria-current=page' %>>All</a><% for (const c of menu) { %><a href="/test-series?category=<%= c.slug %>"<%= cat === c ? ' aria-current=page' : '' %>><%= c.name %></a><% } %></div>
+<% if (!list.length) { %><p class="empty">No test series matches<%= cat ? ` in ${cat.name}` : '' %> yet. <a href="/test-series">Show all</a></p><% } %><div class="cards"><% for (const s of list) { %><%- include('partials/series-card', { s }) %><% } %></div>
+<%- include('partials/bottom') %>

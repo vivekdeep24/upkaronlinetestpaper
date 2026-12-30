@@ -45,6 +45,14 @@ async function loadUser(req, res, next) {
   res.locals.user = req.user || null;
   next();
 }
+// What each kind of staff account may open. Administrators may open everything.
+const AREAS = {
+  editor: ['overview', 'series', 'papers', 'questions', 'content', 'files', 'attempts'],
+  support: ['overview', 'orders', 'students', 'doubts', 'results', 'attempts'],
+};
+const isStaff = (u) => !!u && u.role !== 'student';
+const can = (u, area) => !!u && (u.role === 'admin' || !!AREAS[u.role]?.includes(area));
+const allow = (area) => (req, res, next) => { if (!can(req.user, area)) fail(403, 'Your account does not have access to this part of the admin.'); next(); };
 const safeNext = (v) => (typeof v === 'string' && /^\/(?![/\\])/.test(v) ? v : '');
 function needUser(req, res, next) {
   if (req.user) return next();
@@ -53,7 +61,7 @@ function needUser(req, res, next) {
 }
 function needAdmin(req, res, next) {
   if (!req.user) return needUser(req, res, next);
-  if (req.user.role !== 'admin') fail(403, 'This page is for administrators.');
+  if (!isStaff(req.user)) fail(403, 'This page is for administrators.');
   next();
 }
 
@@ -78,4 +86,4 @@ function limited(key, max = 10, windowMs = 15 * 60000) {
 }
 const clearLimit = (key) => hits.delete(key);
 
-module.exports = { hashPassword, checkPassword, signIn, signOut, loadUser, needUser, needAdmin, sameOrigin, safeNext, limited, clearLimit };
+module.exports = { isStaff, can, allow, hashPassword, checkPassword, signIn, signOut, loadUser, needUser, needAdmin, sameOrigin, safeNext, limited, clearLimit };

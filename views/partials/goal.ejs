@@ -1,0 +1,1 @@
+<% if (menu.length) { %><label>Preparing for<select name="exam"><option value="">Not decided yet</option><% for (const c of menu) { %><optgroup label="<%= c.name %>"><% for (const e of c.exams) { %><option value="<%= e._id %>"<%= String(e._id) === value ? ' selected' : '' %>><%= e.name %></option><% } %></optgroup><% } %></select></label><% } %>

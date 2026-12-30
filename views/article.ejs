@@ -1,0 +1,4 @@
+<%- include('partials/top') %>
+<p class="crumb"><a href="/current-affairs">Current affairs and updates</a></p><div class="split-page"><article><h1><%= a.title %></h1><p class="muted"><%= day(a.date) %>, <%= ARTICLES[a.type] %><% if (a.exam) { %>, <a href="/exams/<%= a.exam.slug %>"><%= a.exam.name %></a><% } %></p><% if (a.image) { %><img class="q-img" src="<%= a.image %>" alt=""><% } %><div class="md math"><%- markdown(a.body || a.summary) %></div></article>
+<% if (more.length) { %><aside><h2>More to read</h2><div class="arows one"><% for (const m of more) { %><%- include('partials/article-row', { a: m, small: true }) %><% } %></div></aside><% } %></div>
+<%- include('partials/bottom') %>

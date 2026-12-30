@@ -1,0 +1,6 @@
+<%- include('partials/top') %>
+<div class="center"><h1>One pass for every test</h1><p class="lead">Buy once and open everything on this site: <%= papers %> tests<%= notes ? `, ${notes} study notes` : '' %> and all live classes, plus whatever is added while your pass is valid.</p></div>
+<% if (mine) { %><p class="notice good"><%- icon('check', 18) %>Your pass is valid until <%= day(mine.expiresAt) %>.</p><% } %>
+<% if (!passes.length) { %><p class="empty">No pass is on sale right now. You can still buy a single <a href="/test-series">test series</a>.</p><% } %>
+<%- include('partials/plans', { plans: passes, kind: 'pass' }) %>
+<%- include('partials/bottom') %>

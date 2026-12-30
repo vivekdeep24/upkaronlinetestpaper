@@ -1,0 +1,1 @@
+<a class="arow" href="/articles/<%= a.slug %>"><% if (a.image && !locals.small) { %><img src="<%= a.image %>" alt=""><% } %><span><b><%= a.title %></b><% if (a.summary && !locals.small) { %><span class="muted"><%= a.summary %></span><% } %><span class="muted"><%= day(a.date) %><%= a.exam?.name ? `, ${a.exam.name}` : '' %></span></span></a>
