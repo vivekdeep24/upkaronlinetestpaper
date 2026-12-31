@@ -6,3 +6,4 @@ files/
 backups/
 site.log
 site.old.log
+site.stop

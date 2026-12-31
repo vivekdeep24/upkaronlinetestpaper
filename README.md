@@ -9,7 +9,7 @@ A Node.js and MongoDB website with an exam side for students and an admin side f
 3. Copy `.env.example` to `.env`. Change `MONGO_URL` if your database is not on this computer.
 4. Create your administrator: `npm run create-admin -- you@example.com "Your Name"`. It asks for a password.
 5. Optional, for an empty database only: `npm run seed` adds a exam list, a sample series of 15 papers and samples for every module. `npm run seed -- --demo-students` also adds sample results.
-6. Run `npm start` and open http://localhost:3000. On Windows you can double-click `start-site.cmd` instead: it opens the site, starts it again if it stops, and writes `site.log`. The admin side is at `/admin`.
+6. Run `npm start` and open http://localhost:3000. On Windows you can double-click `start-site.cmd` instead: it opens the site, starts it again if it stops, and writes `site.log`. `stop-site.cmd` stops it. To start the site without a window at each sign-in, put a shortcut to `start-hidden.vbs` in the Windows Startup folder. The admin side is at `/admin`.
 
 ## Make a set of papers
 
