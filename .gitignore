@@ -4,3 +4,5 @@ uploads/*
 !uploads/.gitkeep
 files/
 backups/
+site.log
+site.old.log
